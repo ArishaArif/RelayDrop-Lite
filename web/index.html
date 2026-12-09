@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head><title>RelayDrop Lite</title></head>
+<body>
+  <h1>RelayDrop Lite</h1>
+  <p>Placeholder page. Role C will replace this.</p>
+  <p id="status">Connecting...</p>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script>
+    const socket = io();
+    socket.on("connect", () => {
+      document.getElementById("status").textContent = "Socket.IO connected";
+    });
+  </script>
+</body>
+</html>
