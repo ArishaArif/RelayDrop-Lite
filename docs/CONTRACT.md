@@ -2,8 +2,9 @@
 
 **Course:** Computer Networks — Section F2  
 **Project:** RelayDrop Lite  
-**Version:** 1.0  
-**Status:** Draft — Pending approval from Roles A, B, and C
+**Version:** 1.1  
+**Status:** Draft — Pending approval from Roles A, B, and C  
+**Revision:** Incorporates the five agreed contract fixes.
 
 ---
 
@@ -11,72 +12,54 @@
 
 RelayDrop Lite is a peer-to-peer file transfer and chat application built using Python networking technologies.
 
-The application allows users to:
-
-- Discover other instances running on the same network.
-- Exchange messages using TCP.
-- Transfer files reliably using UDP.
-- Simulate network packet loss and delay.
-- Visualize packet transmission and congestion control.
-- Monitor network activity through a browser interface.
+The application allows users to discover other instances on the same network, exchange messages using TCP, transfer files reliably using UDP, simulate packet loss and delay, visualize packet transmission and congestion control, and monitor network activity through a browser.
 
 ### 1.1 Role Responsibilities
 
 | Role | Component | Responsibility |
 |---|---|---|
-| A | Transport Core | Reliable UDP protocol, packet handling, retransmissions, congestion control and fault injection. |
+| A | Transport Core | Reliable UDP protocol, packet handling, retransmissions, congestion control and sender-side fault injection. |
 | B | Network Application | Peer discovery, TCP chat, file transfer integration and Flask server. |
 | C | Visualization and Diagnosis | Browser interface, packet animation, congestion graph and network diagnosis. |
 
-### 1.2 Application Architecture
+### 1.2 Application Architecture and Communication Flow
 
-The application consists of three main components:
-
-1. **Frontend (Role C):** Communicates with the backend through HTTP and Socket.IO.
-2. **Application Backend (Role B):** Handles peer discovery, chat, file transfer requests and server-side communication.
-3. **Transport Engine (Role A):** Provides reliable file transfer over UDP and generates packet-level events.
-
-### 1.3 Communication Flow
-
-- Browser communicates with Role B through HTTP and Socket.IO.
-- Role B communicates with other peers through UDP and TCP.
-- Role B invokes Role A's transport functions for file transfers.
-- Role A sends transport events to Role B through an `emit_event` callback.
-- Role B forwards these events to Role C.
-- Role C displays the events visually.
+1. The browser communicates with Role B through HTTP and Socket.IO.
+2. Role B communicates with other peers through UDP and TCP.
+3. Role B invokes Role A's transport functions for file transfers.
+4. Role A sends transport events to Role B through an `emit_event` callback.
+5. Role B forwards these events to the browser.
+6. Role C displays the events visually.
+7. Fault injection is applied by the sending instance. Therefore, the sender's browser displays that outgoing transfer's packet animation and fault-related events.
 
 ---
 
 ## 2. Network Configuration
 
-All three roles must use the following port configuration.
-
 | Purpose | Protocol | Port |
-|---|---|---|
+|---|---|---:|
 | Peer Discovery | UDP | 50000 |
-| Chat | TCP | 50001 + (10 × instance number) |
-| File Transfer | UDP | 50002 + (10 × instance number) |
-| Web Interface | HTTP / WebSocket | 5000 + instance number |
+| Chat | TCP | `50001 + (10 × instance number)` |
+| File Transfer | UDP | `50002 + (10 × instance number)` |
+| Web Interface | HTTP / WebSocket | `8000 + instance number` |
 
-**Important rules:**
+**Rules:**
 
 - The discovery port remains shared between instances.
 - Chat and file transfer ports change according to the instance number.
-- The web interface uses a separate port for each instance.
+- The web interface uses a separate port for each instance, starting at 8000.
 - All port values must be configured in `app/config.py`.
 
 ---
 
 ## 3. UDP Packet Format
 
-Role A is responsible for implementing the transport packet format.
-
-All UDP packets must follow this structure:
+Role A implements the transport packet format. All UDP packets use this structure:
 
 | Field | Size | Description |
 |---|---:|---|
 | Type | 1 byte | Packet type |
-| Sequence Number | 4 bytes | Chunk sequence number |
+| Sequence Number | 4 bytes | Packet/chunk sequence number |
 | Window | 4 bytes | Receiver-advertised free buffer slots |
 | Checksum | 4 bytes | CRC32 checksum |
 | Payload | 0–1000 bytes | File data or metadata |
@@ -84,24 +67,48 @@ All UDP packets must follow this structure:
 ### 3.1 Packet Types
 
 | Value | Type | Description |
-|---|---|---|
-| 0 | META | File name and size |
+|---:|---|---|
+| 0 | META | File metadata |
 | 1 | DATA | File chunk |
 | 2 | ACK | Acknowledgment |
 | 3 | FIN | Transfer completion |
 
 ### 3.2 Header Configuration
 
-Python struct format:
-
-`!BIII`
+Python struct format: `!BIII`
 
 - Network byte order (big-endian).
 - Header size: 13 bytes.
 - Maximum payload: 1000 bytes.
 - Maximum packet size: 1013 bytes.
+- The checksum is calculated over the type, sequence number, window and payload, excluding the checksum field itself.
 
-The checksum is calculated over the type, sequence number, window and payload, excluding the checksum field itself.
+### 3.3 Sequence Number Rules
+
+The sequence number is assigned according to the packet's purpose:
+
+| Packet | Sequence number |
+|---|---:|
+| META | `0xFFFFFFFF` |
+| DATA | `0` through `total_chunks - 1` |
+| FIN | `total_chunks` |
+| ACK | Echoes the sequence number of the packet being acknowledged |
+
+The first DATA chunk uses sequence number `0`. META must use the reserved value `0xFFFFFFFF`, not `0`. An ACK uses packet type `2`; its sequence number identifies the exact packet being acknowledged. For example, an ACK for META carries `0xFFFFFFFF`, while an ACK for the first DATA chunk carries `0`.
+
+### 3.4 META Payload
+
+The META packet payload must be JSON containing:
+
+```json
+{
+  "file_name": "example.pdf",
+  "file_size": 12345,
+  "total_chunks": 13
+}
+```
+
+The values are illustrative; `total_chunks` must match the number of DATA chunks for the file.
 
 ---
 
@@ -112,46 +119,54 @@ Role A generates transport events. Role B forwards them to the browser, and Role
 Every event must contain:
 
 - `type`: Event name.
-- `t`: Time in seconds since transfer started.
-- `transfer_id`: Unique transfer identifier.
+- `t`: Time in seconds since the transfer started.
+- `transfer_id`: Unique identifier for the transfer.
 
 ### 4.1 Event Definitions
 
 | Event | Additional Fields | Description |
 |---|---|---|
 | `transfer_start` | `file_name`, `file_size`, `total_chunks` | Transfer begins. |
-| `sent` | `seq` | A chunk is sent for the first time. |
-| `retransmit` | `seq`, `reason` | A chunk is retransmitted. |
-| `ack` | `seq`, `rtt_ms` | An acknowledgment arrives. |
-| `drop` | `seq`, `kind` | A packet is dropped. |
+| `sent` | `seq` | A DATA chunk is sent for the first time. |
+| `retransmit` | `seq`, `reason` (`"timeout"`) | A DATA chunk is retransmitted. |
+| `ack` | `seq`, `rtt_ms` | An acknowledgment arrives at the sender. |
+| `drop` | `seq`, `kind` (`"data"` or `"ack"`) | Sender-side fault injector drops outgoing DATA or incoming ACK. |
 | `timeout` | `seq`, `timeout_ms` | Retransmission timer expires. |
 | `cwnd` | `cwnd`, `ssthresh`, `rwnd`, `est_rtt_ms`, `dev_rtt_ms`, `timeout_ms` | Congestion or RTT values change. |
 | `transfer_done` | `duration_s`, `retransmissions` | Transfer completes successfully. |
 | `transfer_failed` | `reason` | Transfer fails. |
 
-### 4.2 Event Forwarding
+### 4.2 RTT and Retransmission Rule
+
+The `ack` event's `rtt_ms` must be:
+
+- A measured RTT value when the acknowledged DATA packet was not retransmitted.
+- `null` when the acknowledged packet had been retransmitted, following Karn's rule.
+
+Role C must accept `rtt_ms: null`. Graphs, averages and statistics must ignore null RTT samples rather than treating null as zero or attempting numeric calculations with it.
+
+### 4.3 Event Forwarding
 
 1. Role A calls the `emit_event` callback.
 2. Role B receives the event.
 3. Role B forwards it through the Socket.IO event named `event`.
 4. Role C receives and processes the event.
+5. Role C uses `transfer_id` to associate each event with the correct transfer.
 
-Role B must not change the event names or field names defined above.
+Role B must not change the transport event names or field names defined above.
 
 ---
 
 ## 5. Browser and Server Communication
-
-Role B and Role C must follow these exact message definitions.
 
 ### 5.1 Browser to Server
 
 | Event / Request | Data | Purpose |
 |---|---|---|
 | `send_chat` | `{peer_id, text}` | Send a chat message. |
-| `set_faults` | `{loss_percent, delay_ms}` | Configure network faults. |
+| `set_faults` | `{loss_percent, delay_ms}` | Configure sender-side network faults for transfers sent by this instance. |
 | `add_peer` | `{ip}` | Manually add a peer. |
-| `POST /upload` | `file`, `peer_id` | Upload a file for transfer. |
+| `POST /upload` | Multipart fields `file` and `peer_id` | Upload a file for transfer. |
 
 ### 5.2 Server to Browser
 
@@ -161,14 +176,49 @@ Role B and Role C must follow these exact message definitions.
 | `chat_message` | `{from, text, ts}` | Incoming chat message. |
 | `event` | Transport event object | Packet-level activity. |
 | `received_file` | `{file_name, size, from}` | Notification of received file. |
+| `error` | `{code, message}` | Report an application, chat or transfer error. |
 
-### 5.3 Socket.IO Communication
+The `error` event is emitted by Role B. `code` is a machine-readable error identifier; `message` is a human-readable explanation.
 
-- Flask-SocketIO will use threading mode.
+### 5.3 POST /upload Response
+
+The upload endpoint must return JSON.
+
+**Success:**
+
+```json
+{
+  "ok": true,
+  "transfer_id": "unique-transfer-id"
+}
+```
+
+**Failure:**
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "upload_failed",
+    "message": "A human-readable explanation of the failure."
+  }
+}
+```
+
+The examples show the response shape; actual identifiers and error messages depend on the request and failure.
+
+Role B must create or assign the `transfer_id` before starting the background transfer. Every transport event for that transfer must carry the same `transfer_id`. Role C uses the returned ID to match subsequent events to the upload/transfer initiated by the user.
+
+If a transfer fails after the upload endpoint has returned success, Role B must notify the browser using the Socket.IO `error` event. The upload response reports whether the upload request was accepted and the transfer was started; it does not guarantee that the later network transfer will complete.
+
+### 5.4 Socket.IO Communication
+
+- Flask-SocketIO uses threading mode.
 - The browser establishes a Socket.IO connection with the server.
 - Role B receives browser commands through the agreed event names.
 - Role B emits server-side updates to connected browsers.
-- The event names and payload structures must remain consistent.
+- Event names and payload structures must remain consistent.
+- Role C displays received `error` messages and handles Socket.IO disconnection states.
 
 ---
 
@@ -239,7 +289,7 @@ A newline character terminates each message.
 - Messages are sent using the peer's IP address and chat port.
 - Incoming messages are received and stored in in-memory chat history.
 - The server emits incoming messages through `chat_message`.
-- Messages sent to disconnected peers must produce a clear error instead of crashing the application.
+- Messages sent to disconnected peers must produce a clear error instead of crashing the application. Role B should notify the browser through the `error` event.
 
 ---
 
@@ -265,8 +315,8 @@ Expected behavior:
 
 - Sends a file to the specified peer.
 - Uses the provided event callback.
-- Applies the supplied fault injector.
-- Blocks until the transfer finishes.
+- Applies the supplied sender-side fault injector.
+- Blocks until the transfer ends.
 - Returns `True` on success and `False` on failure.
 
 **Start Receiver:**
@@ -285,8 +335,9 @@ Expected behavior:
 - Listens on the specified UDP port.
 - Saves received files in the specified directory.
 - Returns a handle with a `stop()` method.
+- Does not take a fault injector argument; fault injection is sender-side only.
 
-### 8.2 Fault Injector
+### 8.2 Sender-Side Fault Injector
 
 Role A provides a thread-safe `FaultInjector` with:
 
@@ -295,7 +346,15 @@ set_loss(percent)
 set_delay(ms)
 ```
 
-Role B updates these settings when it receives the browser's `set_faults` event.
+**Fault injection applies only on the sending side:**
+
+- Outgoing DATA packets may be dropped or delayed by the sender's fault injector.
+- Incoming ACK packets may be dropped or delayed by the sender's fault injector.
+- The receiver does not apply fault injection to its outgoing ACKs or incoming DATA packets.
+- Role B updates the sender instance's fault settings when it receives the browser's `set_faults` event.
+- `set_faults` affects only transfers sent by the instance whose settings were changed.
+
+Because fault injection is sender-side, the sender's browser page displays the resulting packet animation and fault-related events for that outgoing transfer. The receiving peer's page is not expected to display that transfer's sender-side packet animation.
 
 ### 8.3 File Transfer Workflow
 
@@ -303,12 +362,14 @@ Role B updates these settings when it receives the browser's `set_faults` event.
 
 1. User selects a file in the browser.
 2. Browser sends `POST /upload` with the file and `peer_id`.
-3. Role B saves the uploaded file in `uploads/`.
-4. Role B identifies the destination peer's IP and data port.
-5. Role B starts `send_file()` in a background thread.
-6. Role A handles reliable UDP transmission.
-7. Role A emits packet events.
-8. Role B forwards events to the browser.
+3. Role B validates the request and identifies the destination peer's IP and data port.
+4. Role B saves the uploaded file in `uploads/`.
+5. Role B creates a unique `transfer_id`.
+6. Role B starts `send_file()` in a background thread and associates its emitted events with that `transfer_id`.
+7. Role A handles reliable UDP transmission and applies the sender-side fault injector.
+8. Role A emits packet events.
+9. Role B forwards events to the browser.
+10. The upload endpoint returns `{ok: true, transfer_id}` once the upload has been accepted and the background transfer has been started. If the request cannot be accepted or started, it returns `{ok: false, error}`.
 
 **Receiving:**
 
@@ -324,6 +385,14 @@ Role B updates these settings when it receives the browser's `set_faults` event.
 - Uploaded files are stored in `uploads/`.
 - Received files are stored in `received/`.
 
+### 8.5 Transfer Failure Reporting
+
+- Role A emits `transfer_failed` with a `reason` when its transport transfer fails.
+- Role B forwards the transport event using the `event` Socket.IO message.
+- Role B also emits the browser-facing `error` message for a transfer failure, using a suitable `code` and human-readable `message`.
+- Role C displays the failure state and message.
+- If the peer disappears during a transfer, the failure must be reported to the browser rather than leaving the UI waiting indefinitely.
+
 ---
 
 ## 9. Application Server
@@ -335,9 +404,10 @@ Role B owns the Flask server and application entry point.
 - Serve `web/index.html`.
 - Establish Socket.IO connections.
 - Receive chat and fault configuration commands.
-- Handle file uploads.
+- Handle file uploads and return the defined JSON response.
 - Forward transport events.
 - Emit peer and chat updates.
+- Emit browser-facing errors for relevant failures.
 - Handle disconnected peers and transfer failures.
 - Support clean shutdown using Ctrl+C.
 
@@ -356,13 +426,19 @@ python run.py --instance 1
 python run.py --instance 2
 ```
 
-The server must print a startup message containing its local URL.
+The web port is `8000 + instance number`.
 
-Example:
+The default server must print:
 
 ```text
-RelayDrop Lite running at http://localhost:5000
+RelayDrop Lite running at http://localhost:8000
 ```
+
+For another instance, the printed URL must contain that instance's actual web port (for example, instance 1 uses port 8001).
+
+### 9.3 Port Conflict
+
+If the selected web port is already in use, startup must fail with a clear error message identifying the port. The application must not silently switch to a different port.
 
 ---
 
@@ -372,16 +448,18 @@ All roles must handle errors within their respective components.
 
 | Situation | Expected Behavior | Responsible Role |
 |---|---|---|
-| Peer disappears | Remove peer from list | B |
-| TCP connection fails | Display clear error | B |
-| UDP broadcast blocked | Allow manual peer entry | B |
-| Port already in use | Display clear error | B |
-| Invalid checksum | Discard packet | A |
-| Packet timeout | Retransmit packet | A |
-| Eight consecutive timeouts | Emit transfer_failed | A |
-| File transfer fails | Notify browser | B |
-| Browser disconnects | Handle Socket.IO disconnection | B / C |
-| Transfer fails visually | Display appropriate state | C |
+| Peer disappears | Remove peer from list and report an active transfer failure to the browser when applicable. | B |
+| TCP connection fails | Emit/display a clear error; do not crash. | B / C |
+| UDP broadcast blocked | Allow manual peer entry. | B |
+| Port already in use | Display a clear startup error identifying the port. | B |
+| Invalid checksum | Discard packet. | A |
+| Packet timeout | Retransmit packet. | A |
+| Eight consecutive timeouts | Emit `transfer_failed`. | A |
+| File transfer fails | Forward the transport failure and notify browser through `error`. | A / B |
+| Upload request fails | Return `{ok: false, error}`. | B |
+| Browser disconnects | Handle Socket.IO disconnection and show the disconnected state. | B / C |
+| RTT sample is unavailable | Send `rtt_ms: null`; graph/statistics must safely ignore null samples. | A / C |
+| Transfer fails visually | Display an appropriate failure state and message. | C |
 
 ---
 
@@ -446,17 +524,19 @@ Results CSV files and screenshots should be committed.
 
 ## 12. Testing and Integration Requirements
 
-Before final integration, the following requirements must be satisfied.
-
 | Feature | Acceptance Criteria |
 |---|---|
 | Peer discovery | Two instances discover each other within approximately 3 seconds. |
 | Peer removal | Inactive peers disappear after approximately 6 seconds. |
 | TCP chat | Messages successfully travel in both directions. |
 | File transfer | Received file matches the original SHA-256 hash. |
-| Fault injection | Packet loss and delay settings affect transfers. |
-| Event forwarding | Transport events reach the browser with the agreed schema. |
+| Fault injection | Sender-side packet loss and delay settings affect outgoing DATA and incoming ACK handling for transfers sent by that instance. |
+| Event forwarding | Transport events reach the browser with the agreed schema and matching `transfer_id`. |
+| Error forwarding | Application and transfer errors reach the browser using the `error` message. |
+| Upload response | `/upload` returns the defined success or failure JSON shape. |
+| RTT handling | Retransmitted packets produce `rtt_ms: null`; UI statistics handle null values safely. |
 | Multiple instances | Two instances run on one laptop using separate application ports. |
+| Web startup | Default instance starts at `http://localhost:8000`. |
 | Wi-Fi testing | Chat and file transfer work between two physical laptops. |
 | Manual peer entry | Peers can connect when broadcast is blocked. |
 | Application startup | Fresh clone can run using the README instructions. |
@@ -486,16 +566,16 @@ Each member must document their own implementation and contribute their AI promp
 
 ## 14. Contract Approval and Changes
 
-This document defines the shared technical interfaces for RelayDrop Lite.
-
-All three roles must review and approve the contract before implementation proceeds.
+This document defines the shared technical interfaces for RelayDrop Lite. All three roles must review and approve the contract before implementation proceeds.
 
 Any modification to the following requires agreement from all three roles:
 
 - Network ports.
-- Packet format.
+- Packet format and sequence number rules.
 - Event schema.
 - Socket.IO event names and payloads.
+- Upload response format.
+- Fault-injection direction and behavior.
 - Function signatures.
 - File transfer workflow.
 - Shared application interfaces.
