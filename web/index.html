@@ -1,16 +1,155 @@
 <!DOCTYPE html>
-<html>
-<head><title>RelayDrop Lite</title></head>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RelayDrop Lite</title>
+  <link rel="stylesheet" href="style.css">
+</head>
 <body>
-  <h1>RelayDrop Lite</h1>
-  <p>Placeholder page. Role C will replace this.</p>
-  <p id="status">Connecting...</p>
-  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-  <script>
-    const socket = io();
-    socket.on("connect", () => {
-      document.getElementById("status").textContent = "Socket.IO connected";
-    });
-  </script>
+  <main class="desktop">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">RD</span>
+        <div>
+          <h1>RelayDrop Lite</h1>
+          <p>Reliable UDP Workbench</p>
+        </div>
+      </div>
+      <div class="connection status-disconnected" aria-label="Connection status">
+        <span class="status-light" aria-hidden="true"></span>
+        <span>Connected</span>
+      </div>
+    </header>
+
+    <div class="dashboard">
+      <section class="window peers-window" aria-labelledby="peers-heading">
+        <header class="window-title">
+          <h2 id="peers-heading">Peers</h2>
+          <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        </header>
+        <div class="window-body">
+          <ul class="peer-list">
+            <li class="peer active">
+              <span class="peer-avatar">A</span>
+              <span class="peer-info"><strong>Alpha PC</strong><small>192.168.1.12</small></span>
+              <span class="peer-state">ON</span>
+            </li>
+            <li class="peer">
+              <span class="peer-avatar pink">B</span>
+              <span class="peer-info"><strong>Beta PC</strong><small>192.168.1.18</small></span>
+              <span class="peer-state">ON</span>
+            </li>
+            <li class="peer">
+              <span class="peer-avatar mint">C</span>
+              <span class="peer-info"><strong>Charlie</strong><small>192.168.1.24</small></span>
+              <span class="peer-state idle">--</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="window chat-window" aria-labelledby="chat-heading">
+        <header class="window-title">
+          <h2 id="chat-heading">Chat</h2>
+          <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        </header>
+        <div class="window-body chat-body">
+          <div class="messages">
+            <div class="message other">
+              <strong>Alpha PC</strong>
+              <p>Ready for the transfer.</p>
+            </div>
+            <div class="message self">
+              <strong>You</strong>
+              <p>Starting now.</p>
+            </div>
+          </div>
+          <form class="chat-form">
+            <label class="sr-only" for="chat-message">Chat message</label>
+            <input id="chat-message" type="text" placeholder="Type a message...">
+            <button type="button" aria-label="Send message">&gt;</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="window transfer-window" aria-labelledby="transfer-heading">
+        <header class="window-title">
+          <h2 id="transfer-heading">Transfer</h2>
+          <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        </header>
+        <div class="window-body transfer-body">
+          <label class="file-picker" for="file-input">
+            <span class="folder-icon" aria-hidden="true"></span>
+            <span><strong>Choose file</strong><small>PDF, ZIP or TXT</small></span>
+          </label>
+          <input id="file-input" type="file">
+          <div class="progress-card">
+            <div class="progress-meta"><strong>project_notes.zip</strong><span>68%</span></div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="68">
+              <div class="progress-fill"></div>
+            </div>
+            <div class="progress-stats"><span>1.36 MB / 2.00 MB</span><span>12.4 KB/s</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="window packet-window" aria-labelledby="packet-heading">
+        <header class="window-title">
+          <h2 id="packet-heading">Packet View</h2>
+          <div class="legend" aria-label="Packet legend">
+            <span><i class="data"></i>Data</span>
+            <span><i class="ack"></i>ACK</span>
+            <span><i class="drop"></i>Drop</span>
+          </div>
+        </header>
+        <div class="canvas-shell">
+          <canvas id="packet-canvas" width="640" height="180" aria-label="Packet transfer animation">Packet transfer animation</canvas>
+        </div>
+      </section>
+
+      <section class="window graph-window" aria-labelledby="graph-heading">
+        <header class="window-title">
+          <h2 id="graph-heading">Congestion Graph</h2>
+          <div class="graph-values"><span>CWND <strong>24</strong></span><span>SST <strong>16</strong></span></div>
+        </header>
+        <div class="canvas-shell">
+          <canvas id="graph-canvas" width="640" height="220" aria-label="Congestion window graph">Congestion window graph</canvas>
+        </div>
+      </section>
+
+      <section class="window controls-window" aria-labelledby="controls-heading">
+        <header class="window-title">
+          <h2 id="controls-heading">Controls</h2>
+          <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        </header>
+        <div class="window-body controls-body">
+          <div class="control">
+            <div class="control-label"><label for="loss">Packet loss</label><output>8%</output></div>
+            <input id="loss" type="range" min="0" max="100" value="8">
+          </div>
+          <div class="control">
+            <div class="control-label"><label for="delay">Link delay</label><output>120 ms</output></div>
+            <input id="delay" type="range" min="0" max="2000" value="120">
+          </div>
+        </div>
+      </section>
+
+      <section class="window diagnosis-window" aria-labelledby="diagnosis-heading">
+        <header class="window-title">
+          <h2 id="diagnosis-heading">Diagnosis</h2>
+          <span class="live-badge">LIVE</span>
+        </header>
+        <div class="window-body diagnosis-body">
+          <div class="diagnosis-icon" aria-hidden="true">!</div>
+          <div>
+            <strong>Healthy</strong>
+            <p>Retransmission rate 3% is below 5%</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="js/mock_events.js" defer></script>
 </body>
 </html>
