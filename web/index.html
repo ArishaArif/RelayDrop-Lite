@@ -100,11 +100,17 @@
           <div class="legend" aria-label="Packet legend">
             <span><i class="data"></i>Data</span>
             <span><i class="ack"></i>ACK</span>
+            <span><i class="retry"></i>Retry</span>
             <span><i class="drop"></i>Drop</span>
           </div>
         </header>
         <div class="canvas-shell">
-          <canvas id="packet-canvas" width="640" height="180" aria-label="Packet transfer animation">Packet transfer animation</canvas>
+          <canvas id="packet-canvas" width="320" height="160" aria-label="Packet transfer animation">Packet transfer animation</canvas>
+          <div class="animation-speed">
+            <label for="packet-speed">Speed</label>
+            <input id="packet-speed" type="range" min="0.5" max="2" step="any" value="1" aria-label="Packet animation speed">
+            <output id="packet-speed-value" for="packet-speed">1×</output>
+          </div>
         </div>
       </section>
 
@@ -150,6 +156,7 @@
       </section>
     </div>
   </main>
+  <script src="js/viz.js" defer></script>
   <script src="js/mock_events.js" defer></script>
 </body>
 </html>

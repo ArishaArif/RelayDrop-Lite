@@ -443,12 +443,42 @@ body {
 
 .legend .data { background: var(--data); }
 .legend .ack { background: var(--ack); }
+.legend .retry { background: var(--orange); }
 .legend .drop { background: var(--drop); }
 
 .canvas-shell {
+  position: relative;
   height: calc(100% - 38px);
   background: var(--blue-soft);
   overflow: hidden;
+}
+
+.animation-speed {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: rgba(255, 250, 242, .94);
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.animation-speed input {
+  width: 76px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.animation-speed output {
+  min-width: 24px;
+  text-align: right;
 }
 
 canvas {
