@@ -26,7 +26,7 @@ Log every AI prompt used, starting from Day 1.
 
 ## Development Logs
 
-### Day 1 — Role B
+### Day 1 — Role A
 * **Model:** ChatGPT
 * **Attachments:** `RelayDrop_Team_Brief.docx`, `Pasted text(5).txt`
 * **Prompts:**
