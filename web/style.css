@@ -212,20 +212,119 @@ body {
 }
 
 .peer-avatar {
-  width: 32px;
-  height: 32px;
-  display: grid;
+  --pc-case: var(--lavender);
+  --pc-display: var(--mint);
+  --pc-key: var(--cream);
+  position: relative;
+  width: 34px;
+  height: 34px;
   flex: 0 0 auto;
-  place-items: center;
   border: 2px solid var(--ink);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--blue);
-  font-size: 12px;
-  font-weight: 900;
 }
 
-.peer-avatar.pink { background: var(--pink); }
-.peer-avatar.mint { background: var(--mint); }
+.peer-avatar.pink {
+  --pc-case: var(--pink-soft);
+  --pc-display: var(--blue);
+  --pc-key: var(--lavender-soft);
+  background: var(--pink);
+}
+
+.peer-avatar.mint {
+  --pc-case: var(--cream);
+  --pc-display: var(--pink);
+  background: var(--mint);
+}
+
+.peer-pc-monitor {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  width: 22px;
+  height: 17px;
+  border: 2px solid var(--ink);
+  background: var(--pc-case);
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+
+.peer-pc-screen {
+  position: absolute;
+  inset: 3px;
+  background: var(--ink);
+}
+
+.peer-pc-screen::before {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 7px;
+  height: 1px;
+  background: var(--pc-display);
+  box-shadow: 0 3px 0 var(--pc-display), 0 6px 0 var(--pc-display);
+  content: "";
+}
+
+.peer-pc-screen::after {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 2px;
+  height: 2px;
+  background: var(--cream);
+  content: "";
+}
+
+.peer-pc-stand {
+  position: absolute;
+  top: 17px;
+  left: 14px;
+  width: 4px;
+  height: 5px;
+  background: var(--ink);
+}
+
+.peer-pc-stand::after {
+  position: absolute;
+  bottom: -2px;
+  left: -5px;
+  width: 14px;
+  height: 2px;
+  background: var(--ink);
+  box-shadow: 0 -1px 0 var(--pc-case);
+  content: "";
+}
+
+.peer-pc-keyboard {
+  position: absolute;
+  top: 24px;
+  left: 3px;
+  width: 24px;
+  height: 6px;
+  border: 2px solid var(--ink);
+  background: var(--pc-case);
+}
+
+.peer-pc-keyboard::before {
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  width: 2px;
+  height: 1px;
+  background: var(--cream);
+  box-shadow: 4px 0 0 var(--cream), 8px 0 0 var(--cream), 12px 0 0 var(--cream), 16px 0 0 var(--cream);
+  content: "";
+}
+
+.peer-pc-keyboard::after {
+  position: absolute;
+  right: 3px;
+  bottom: 0;
+  width: 8px;
+  height: 1px;
+  background: var(--pc-display);
+  content: "";
+}
 
 .peer-info {
   min-width: 0;

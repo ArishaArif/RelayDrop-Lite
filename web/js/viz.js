@@ -10,8 +10,8 @@
   context.imageSmoothingEnabled = false;
   const width = canvas.width;
   const height = canvas.height;
-  const senderX = 64;
-  const receiverX = width - 64;
+  const senderX = 94;
+  const receiverX = width - 94;
   const centerY = Math.floor(height / 2);
   const packets = [];
   const packetsBySequence = new Map();
@@ -26,9 +26,13 @@
     ack: style.getPropertyValue("--ack").trim(),
     drop: style.getPropertyValue("--drop").trim(),
     orange: style.getPropertyValue("--orange").trim(),
-    blueSoft: style.getPropertyValue("--blue-soft").trim(),
+    blue: style.getPropertyValue("--blue").trim(),
     lavender: style.getPropertyValue("--lavender").trim(),
-    mint: style.getPropertyValue("--mint").trim()
+    lavenderSoft: style.getPropertyValue("--lavender-soft").trim(),
+    pink: style.getPropertyValue("--pink").trim(),
+    mint: style.getPropertyValue("--mint").trim(),
+    cream: style.getPropertyValue("--cream").trim(),
+    shadow: style.getPropertyValue("--shadow").trim()
   };
 
   function packetY(seq) {
@@ -205,34 +209,94 @@
     return false;
   }
 
-  function drawComputer(x, label, screenColor) {
-    const computerWidth = 46;
-    const screenX = x;
-    const screenY = 45;
+  function drawComputer(centerX, label, caseColor, keyboardColor, screenAccent) {
+    const left = centerX - 35;
+    const top = 18;
+
+    context.fillStyle = colors.shadow;
+    context.fillRect(left + 4, top + 5, 66, 42);
+    context.fillRect(left + 1, top + 9, 69, 33);
+    context.fillStyle = colors.ink;
+    context.fillRect(left + 4, top + 1, 62, 44);
+    context.fillRect(left + 1, top + 5, 68, 36);
+    context.fillRect(left, top + 9, 70, 28);
+    context.fillStyle = caseColor;
+    context.fillRect(left + 6, top + 4, 58, 38);
+    context.fillRect(left + 3, top + 8, 64, 29);
+    context.fillStyle = colors.cream;
+    context.fillRect(left + 8, top + 5, 34, 2);
+
+    context.fillStyle = colors.shadow;
+    context.fillRect(left + 9, top + 11, 52, 25);
+    context.fillStyle = colors.ink;
+    context.fillRect(left + 11, top + 12, 48, 21);
+    context.fillStyle = screenAccent;
+    context.font = "4px 'Courier New', monospace";
+    context.textAlign = "left";
+    context.textBaseline = "top";
+    context.fillText("RELAYDROP OS", left + 14, top + 15);
+    context.fillText("LINK READY", left + 14, top + 21);
+    context.fillText("DATA  >  ACK", left + 14, top + 27);
+    context.fillStyle = colors.cream;
+    context.fillRect(left + 53, top + 27, 3, 4);
+
+    context.fillStyle = colors.shadow;
+    context.fillRect(left + 12, top + 37, 46, 4);
+    context.fillStyle = colors.pink;
+    context.fillRect(left + 14, top + 38, 5, 2);
+    context.fillStyle = colors.blue;
+    context.fillRect(left + 22, top + 38, 5, 2);
+    context.fillStyle = colors.mint;
+    context.fillRect(left + 30, top + 38, 5, 2);
+    context.fillStyle = colors.ink;
+    context.fillRect(centerX - 6, top + 43, 12, 9);
+    context.fillStyle = caseColor;
+    context.fillRect(centerX - 3, top + 44, 6, 8);
+    context.fillStyle = colors.ink;
+    context.fillRect(centerX - 20, top + 50, 40, 6);
+    context.fillStyle = caseColor;
+    context.fillRect(centerX - 17, top + 51, 34, 3);
+    context.fillStyle = colors.cream;
+    context.fillRect(centerX - 12, top + 51, 24, 1);
+
+    const keyboardTop = top + 66;
+    context.fillStyle = colors.shadow;
+    context.fillRect(centerX - 30, keyboardTop, 60, 4);
+    context.fillRect(centerX - 35, keyboardTop + 4, 70, 15);
+    context.fillRect(centerX - 31, keyboardTop + 19, 62, 4);
+    context.fillStyle = colors.ink;
+    context.fillRect(centerX - 29, keyboardTop + 2, 58, 3);
+    context.fillRect(centerX - 33, keyboardTop + 5, 66, 12);
+    context.fillRect(centerX - 29, keyboardTop + 17, 58, 4);
+    context.fillStyle = keyboardColor;
+    context.fillRect(centerX - 27, keyboardTop + 3, 54, 2);
+    context.fillRect(centerX - 31, keyboardTop + 6, 62, 9);
+    context.fillRect(centerX - 27, keyboardTop + 17, 54, 2);
+
+    for (let row = 0; row < 3; row++) {
+      const rowOffset = row * 2;
+      for (let column = 0; column < 10; column++) {
+        const keyX = centerX - 25 + column * 5 + rowOffset;
+        const keyY = keyboardTop + 7 + row * 3;
+        if (keyX + 3 <= centerX + 29) {
+          context.fillStyle = colors.ink;
+          context.fillRect(keyX - 1, keyY - 1, 5, 3);
+          context.fillStyle = colors.cream;
+          context.fillRect(keyX, keyY, 3, 1);
+        }
+      }
+    }
 
     context.fillStyle = colors.ink;
-    context.fillRect(screenX, screenY, computerWidth, 34);
-    context.fillStyle = screenColor;
-    context.fillRect(screenX + 4, screenY + 4, computerWidth - 8, 24);
-    context.fillStyle = colors.ink;
-    context.fillRect(screenX + 9, screenY + 9, 5, 5);
-    context.fillRect(screenX + 19, screenY + 15, 8, 4);
-    context.fillRect(screenX + 30, screenY + 8, 5, 6);
-    context.fillRect(screenX + 19, screenY + 34, 8, 9);
-    context.fillRect(screenX + 11, screenY + 43, 24, 4);
-    context.fillStyle = colors.lavender;
-    context.fillRect(screenX + 3, screenY + 49, 40, 8);
-    context.fillStyle = colors.ink;
-    context.fillRect(screenX + 7, screenY + 51, 3, 2);
-    context.fillRect(screenX + 14, screenY + 51, 3, 2);
-    context.fillRect(screenX + 21, screenY + 51, 3, 2);
-    context.fillRect(screenX + 28, screenY + 51, 3, 2);
-    context.fillRect(screenX + 35, screenY + 51, 3, 2);
+    context.fillRect(centerX - 9, keyboardTop + 17, 20, 3);
+    context.fillStyle = colors.lavenderSoft;
+    context.fillRect(centerX - 7, keyboardTop + 18, 16, 1);
 
-    context.font = "8px 'Courier New', monospace";
+    context.font = "bold 11px 'Courier New', monospace";
     context.textAlign = "center";
     context.fillStyle = colors.ink;
-    context.fillText(label, screenX + computerWidth / 2, height - 12);
+    context.textBaseline = "alphabetic";
+    context.fillText(label, centerX, height - 20);
   }
 
   function drawLane() {
@@ -282,10 +346,10 @@
 
   function drawFrame() {
     context.clearRect(0, 0, width, height);
+    drawComputer(54, "SENDER", colors.lavender, colors.pink, colors.mint);
+    drawComputer(width - 54, "RECEIVER", colors.mint, colors.blue, colors.pink);
     drawLane();
     packets.forEach(drawPacket);
-    drawComputer(8, "SENDER", colors.blueSoft);
-    drawComputer(width - 54, "RECEIVER", colors.mint);
   }
 
   let previousTime = 0;
