@@ -119,8 +119,24 @@
           <h2 id="graph-heading">Congestion Graph</h2>
           <div class="graph-values"><span>CWND <strong>24</strong></span><span>SST <strong>16</strong></span></div>
         </header>
-        <div class="canvas-shell">
-          <canvas id="graph-canvas" width="640" height="220" aria-label="Congestion window graph">Congestion window graph</canvas>
+        <div class="graph-content">
+          <div class="canvas-shell">
+            <canvas id="graph-canvas" width="424" height="220" aria-label="Congestion window graph">Congestion window graph</canvas>
+          </div>
+          <aside class="statistics-panel" aria-label="Transfer statistics">
+            <h3>Transfer statistics</h3>
+            <dl class="statistics-list">
+              <div class="stat-row"><dt>Packets sent</dt><dd id="stat-packets-sent">0</dd></div>
+              <div class="stat-row"><dt>Packets acknowledged</dt><dd id="stat-packets-acknowledged">0</dd></div>
+              <div class="stat-row"><dt>Drops</dt><dd id="stat-drops">0</dd></div>
+              <div class="stat-row"><dt>Retransmissions</dt><dd id="stat-retransmissions">0</dd></div>
+              <div class="stat-row"><dt>Retransmission rate</dt><dd id="stat-retransmission-rate">0.0%</dd></div>
+              <div class="stat-row"><dt>Current RTT</dt><dd id="stat-current-rtt">--</dd></div>
+              <div class="stat-row"><dt>Baseline RTT</dt><dd id="stat-baseline-rtt">--</dd></div>
+              <div class="stat-row"><dt>Current timeout</dt><dd id="stat-current-timeout">--</dd></div>
+              <div class="stat-row"><dt>Transfer progress</dt><dd id="stat-progress">--</dd></div>
+            </dl>
+          </aside>
         </div>
       </section>
 
@@ -157,6 +173,8 @@
     </div>
   </main>
   <script src="js/viz.js" defer></script>
+  <script src="js/graph.js" defer></script>
+  <script src="js/stats.js" defer></script>
   <script src="js/mock_events.js" defer></script>
 </body>
 </html>

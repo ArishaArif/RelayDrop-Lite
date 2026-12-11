@@ -32,11 +32,23 @@
       }, fields));
     }
 
+    function addCwnd() {
+      add("cwnd", {
+        cwnd: cwnd,
+        ssthresh: ssthresh,
+        rwnd: 32,
+        est_rtt_ms: estRtt,
+        dev_rtt_ms: devRtt,
+        timeout_ms: timeoutMs
+      });
+    }
+
     add("transfer_start", {
       file_name: settings.fileName,
       file_size: settings.fileSize,
       total_chunks: settings.totalChunks
     });
+    addCwnd();
 
     for (let seq = 0; seq < settings.totalChunks; seq++) {
       elapsed += 0.08 + (seq % 4) * 0.018;
@@ -54,14 +66,7 @@
         ssthresh = 8;
         timeoutMs = 104;
         elapsed += 0.02;
-        add("cwnd", {
-          cwnd: cwnd,
-          ssthresh: ssthresh,
-          rwnd: 32,
-          est_rtt_ms: estRtt,
-          dev_rtt_ms: devRtt,
-          timeout_ms: timeoutMs
-        });
+        addCwnd();
         elapsed += 0.12;
         add("ack", { seq: seq, rtt_ms: null });
       } else if (seq === 18) {
@@ -72,6 +77,10 @@
         elapsed += 0.055;
         add("retransmit", { seq: seq, reason: "timeout" });
         retransmissions++;
+        ssthresh = Math.max(cwnd / 2, 2);
+        cwnd = 1;
+        elapsed += 0.02;
+        addCwnd();
         elapsed += 0.14;
         add("ack", { seq: seq, rtt_ms: null });
       } else {
@@ -85,26 +94,12 @@
       if (seq === 11 || seq === 24) {
         cwnd = seq === 11 ? 8 : 12;
         elapsed += 0.02;
-        add("cwnd", {
-          cwnd: cwnd,
-          ssthresh: ssthresh,
-          rwnd: 32,
-          est_rtt_ms: estRtt,
-          dev_rtt_ms: devRtt,
-          timeout_ms: timeoutMs
-        });
+        addCwnd();
       }
     }
 
     elapsed = settings.durationS;
-    add("cwnd", {
-      cwnd: cwnd,
-      ssthresh: ssthresh,
-      rwnd: 32,
-      est_rtt_ms: estRtt,
-      dev_rtt_ms: devRtt,
-      timeout_ms: timeoutMs
-    });
+    addCwnd();
     add("transfer_done", {
       duration_s: settings.durationS,
       retransmissions: retransmissions

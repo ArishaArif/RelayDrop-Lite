@@ -510,6 +510,66 @@ canvas {
   background: var(--pink-soft);
 }
 
+.graph-content {
+  height: calc(100% - 38px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 196px;
+  gap: 8px;
+  padding: 7px;
+  background: var(--pink-soft);
+}
+
+.graph-content .canvas-shell {
+  height: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--cream);
+}
+
+.statistics-panel {
+  min-width: 0;
+  overflow: hidden;
+  padding: 6px 7px;
+  border: 1px solid var(--border);
+  background: var(--cream);
+}
+
+.statistics-panel h3 {
+  margin: 0 0 6px;
+  font-size: 9px;
+}
+
+.statistics-list {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+}
+
+.stat-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  padding-bottom: 2px;
+  border-bottom: 1px dashed rgba(101, 97, 125, .3);
+  font-size: 8px;
+  line-height: 1.15;
+}
+
+.stat-row dt {
+  min-width: 0;
+  color: var(--muted);
+}
+
+.stat-row dd {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 900;
+  text-align: right;
+}
+
 .diagnosis-window .window-title {
   background: var(--mint);
 }
