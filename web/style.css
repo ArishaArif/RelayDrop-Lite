@@ -212,20 +212,119 @@ body {
 }
 
 .peer-avatar {
-  width: 32px;
-  height: 32px;
-  display: grid;
+  --pc-case: var(--lavender);
+  --pc-display: var(--mint);
+  --pc-key: var(--cream);
+  position: relative;
+  width: 34px;
+  height: 34px;
   flex: 0 0 auto;
-  place-items: center;
   border: 2px solid var(--ink);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--blue);
-  font-size: 12px;
-  font-weight: 900;
 }
 
-.peer-avatar.pink { background: var(--pink); }
-.peer-avatar.mint { background: var(--mint); }
+.peer-avatar.pink {
+  --pc-case: var(--pink-soft);
+  --pc-display: var(--blue);
+  --pc-key: var(--lavender-soft);
+  background: var(--pink);
+}
+
+.peer-avatar.mint {
+  --pc-case: var(--cream);
+  --pc-display: var(--pink);
+  background: var(--mint);
+}
+
+.peer-pc-monitor {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  width: 22px;
+  height: 17px;
+  border: 2px solid var(--ink);
+  background: var(--pc-case);
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+
+.peer-pc-screen {
+  position: absolute;
+  inset: 3px;
+  background: var(--ink);
+}
+
+.peer-pc-screen::before {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 7px;
+  height: 1px;
+  background: var(--pc-display);
+  box-shadow: 0 3px 0 var(--pc-display), 0 6px 0 var(--pc-display);
+  content: "";
+}
+
+.peer-pc-screen::after {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 2px;
+  height: 2px;
+  background: var(--cream);
+  content: "";
+}
+
+.peer-pc-stand {
+  position: absolute;
+  top: 17px;
+  left: 14px;
+  width: 4px;
+  height: 5px;
+  background: var(--ink);
+}
+
+.peer-pc-stand::after {
+  position: absolute;
+  bottom: -2px;
+  left: -5px;
+  width: 14px;
+  height: 2px;
+  background: var(--ink);
+  box-shadow: 0 -1px 0 var(--pc-case);
+  content: "";
+}
+
+.peer-pc-keyboard {
+  position: absolute;
+  top: 24px;
+  left: 3px;
+  width: 24px;
+  height: 6px;
+  border: 2px solid var(--ink);
+  background: var(--pc-case);
+}
+
+.peer-pc-keyboard::before {
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  width: 2px;
+  height: 1px;
+  background: var(--cream);
+  box-shadow: 4px 0 0 var(--cream), 8px 0 0 var(--cream), 12px 0 0 var(--cream), 16px 0 0 var(--cream);
+  content: "";
+}
+
+.peer-pc-keyboard::after {
+  position: absolute;
+  right: 3px;
+  bottom: 0;
+  width: 8px;
+  height: 1px;
+  background: var(--pc-display);
+  content: "";
+}
 
 .peer-info {
   min-width: 0;
@@ -443,12 +542,42 @@ body {
 
 .legend .data { background: var(--data); }
 .legend .ack { background: var(--ack); }
+.legend .retry { background: var(--orange); }
 .legend .drop { background: var(--drop); }
 
 .canvas-shell {
+  position: relative;
   height: calc(100% - 38px);
   background: var(--blue-soft);
   overflow: hidden;
+}
+
+.animation-speed {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: rgba(255, 250, 242, .94);
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.animation-speed input {
+  width: 76px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.animation-speed output {
+  min-width: 24px;
+  text-align: right;
 }
 
 canvas {
@@ -478,6 +607,66 @@ canvas {
 
 .graph-window .canvas-shell {
   background: var(--pink-soft);
+}
+
+.graph-content {
+  height: calc(100% - 38px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 196px;
+  gap: 8px;
+  padding: 7px;
+  background: var(--pink-soft);
+}
+
+.graph-content .canvas-shell {
+  height: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--cream);
+}
+
+.statistics-panel {
+  min-width: 0;
+  overflow: hidden;
+  padding: 6px 7px;
+  border: 1px solid var(--border);
+  background: var(--cream);
+}
+
+.statistics-panel h3 {
+  margin: 0 0 6px;
+  font-size: 9px;
+}
+
+.statistics-list {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+}
+
+.stat-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  padding-bottom: 2px;
+  border-bottom: 1px dashed rgba(101, 97, 125, .3);
+  font-size: 8px;
+  line-height: 1.15;
+}
+
+.stat-row dt {
+  min-width: 0;
+  color: var(--muted);
+}
+
+.stat-row dd {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 900;
+  text-align: right;
 }
 
 .diagnosis-window .window-title {
