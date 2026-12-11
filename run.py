@@ -1,7 +1,7 @@
 import argparse
 
 from app import config
-from app.server import app, socketio
+from app.server import app, socketio, start_services, stop_services
 
 
 def main():
@@ -11,8 +11,13 @@ def main():
     args = parser.parse_args()
 
     ports = config.get_ports(args.instance)
+    discovery = start_services(args.instance)
     print(f"RelayDrop Lite running at http://localhost:{ports['web']}")
-    socketio.run(app, host="0.0.0.0", port=ports["web"], allow_unsafe_werkzeug=True)
+    print(f"Instance {args.instance}: {discovery.name}, chat port {ports['chat']}, data port {ports['data']}")
+    try:
+        socketio.run(app, host="0.0.0.0", port=ports["web"], allow_unsafe_werkzeug=True)
+    finally:
+        stop_services()
 
 
 if __name__ == "__main__":
