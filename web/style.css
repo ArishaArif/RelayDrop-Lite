@@ -132,10 +132,10 @@ body {
 }
 
 .dashboard {
-  height: 616px;
+  height: 610px;
   display: grid;
-  grid-template-columns: 244px 646px 310px;
-  grid-template-rows: 178px 174px 184px 80px;
+  grid-template-columns: 244fr 646fr 310fr;
+  grid-template-rows: 178fr 174fr 184fr 80fr;
   grid-template-areas:
     "peers packet transfer"
     "peers packet controls"
@@ -779,7 +779,22 @@ canvas {
 }
 
 @media (max-height: 719px), (max-width: 1279px) {
+  html,
+  body {
+    width: 100vw;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  body {
+    display: grid;
+    height: 100vh;
+    overflow: hidden;
+    place-items: center;
+  }
+
   .desktop {
-    transform: scale(.96);
+    transform: none;
+    zoom: min(calc(100vw / 1248px), calc(100vh / 688px));
   }
 }
