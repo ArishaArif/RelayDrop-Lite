@@ -174,11 +174,11 @@
           <h2 id="diagnosis-heading">Diagnosis</h2>
           <span class="live-badge">LIVE</span>
         </header>
-        <div class="window-body diagnosis-body">
+        <div class="window-body diagnosis-body" aria-live="polite" aria-atomic="true">
           <div class="diagnosis-icon" aria-hidden="true">!</div>
           <div>
-            <strong>Healthy</strong>
-            <p>Retransmission rate 3% is below 5%</p>
+            <strong id="diagnosis-status">Waiting for measurements</strong>
+            <p id="diagnosis-details">Start a transfer to collect network measurements.</p>
           </div>
         </div>
       </section>
@@ -188,6 +188,7 @@
   <script src="js/viz.js" defer></script>
   <script src="js/graph.js" defer></script>
   <script src="js/stats.js" defer></script>
+  <script src="js/diagnosis.js" defer></script>
   <script src="js/mock_events.js" defer></script>
   <script src="js/socket.js" defer></script>
 </body>
