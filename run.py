@@ -1,4 +1,5 @@
 import argparse
+import sys
 
 from app import config
 from app.server import app, socketio, start_services, stop_services
@@ -11,7 +12,12 @@ def main():
     args = parser.parse_args()
 
     ports = config.get_ports(args.instance)
-    discovery = start_services(args.instance)
+    try:
+        discovery = start_services(args.instance)
+    except RuntimeError as e:
+        print(f"Startup failed: {e}")
+        sys.exit(1)
+
     print(f"RelayDrop Lite running at http://localhost:{ports['web']}")
     print(f"Instance {args.instance}: {discovery.name}, chat port {ports['chat']}, data port {ports['data']}")
     try:

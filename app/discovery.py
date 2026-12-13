@@ -42,6 +42,13 @@ class Discovery:
         with self._lock:
             return self._public_list()
 
+    def find_by_name(self, name):
+        with self._lock:
+            for peer in self._peers.values():
+                if peer["name"] == name:
+                    return dict(peer)
+        return None
+
     def get_peer(self, peer_id):
         """Full record (with chat_port and data_port) for chat and transfer."""
         with self._lock:
