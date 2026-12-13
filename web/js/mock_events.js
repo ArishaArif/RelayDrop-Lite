@@ -164,12 +164,15 @@
   }
 
   if (typeof root.document !== "undefined") {
-    if (root.document.readyState === "loading") {
-      root.document.addEventListener("DOMContentLoaded", function () {
+    const params = new URLSearchParams(root.location ? root.location.search : "");
+    if (params.get("mock") === "1") {
+      if (root.document.readyState === "loading") {
+        root.document.addEventListener("DOMContentLoaded", function () {
+          api.start({ intervalMs: 120 });
+        }, { once: true });
+      } else {
         api.start({ intervalMs: 120 });
-      }, { once: true });
-    } else {
-      api.start({ intervalMs: 120 });
+      }
     }
   }
 }(typeof window !== "undefined" ? window : globalThis));
