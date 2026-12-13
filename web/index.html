@@ -80,7 +80,7 @@
           <form class="chat-form">
             <label class="sr-only" for="chat-message">Chat message</label>
             <input id="chat-message" type="text" placeholder="Type a message...">
-            <button type="button" aria-label="Send message">&gt;</button>
+            <button type="submit" aria-label="Send message">&gt;</button>
           </form>
         </div>
       </section>
@@ -184,9 +184,11 @@
       </section>
     </div>
   </main>
+  <script src="vendor/socket.io.min.js" defer></script>
   <script src="js/viz.js" defer></script>
   <script src="js/graph.js" defer></script>
   <script src="js/stats.js" defer></script>
   <script src="js/mock_events.js" defer></script>
+  <script src="js/socket.js" defer></script>
 </body>
 </html>

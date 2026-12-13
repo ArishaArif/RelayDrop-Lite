@@ -120,6 +120,17 @@ body {
   box-shadow: 0 0 0 3px #d8efe1;
 }
 
+.connection.status-disconnected .status-light,
+.connection.status-reconnecting .status-light {
+  background: var(--pink);
+  box-shadow: 0 0 0 3px var(--pink-soft);
+}
+
+.connection.status-reconnecting .status-light {
+  background: var(--orange);
+  box-shadow: 0 0 0 3px #f7e6ce;
+}
+
 .dashboard {
   height: 616px;
   display: grid;
@@ -367,7 +378,8 @@ body {
   flex-direction: column;
   gap: 6px;
   padding: 8px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .message {

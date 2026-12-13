@@ -85,9 +85,11 @@
     values.currentRtt.textContent = formatMilliseconds(snapshot.currentRttMs);
     values.baselineRtt.textContent = formatMilliseconds(snapshot.baselineRttMs);
     values.currentTimeout.textContent = formatMilliseconds(snapshot.currentTimeoutMs);
-    values.progress.textContent = snapshot.progressPercent === null
-      ? "--"
-      : snapshot.progressPercent.toFixed(1) + "%";
+    values.progress.textContent = snapshot.totalChunks === 0
+      ? "0 / 0 chunks"
+      : snapshot.progressPercent === null
+        ? "--"
+        : snapshot.progressPercent.toFixed(1) + "%";
   }
 
   function recordTransmission(type) {
