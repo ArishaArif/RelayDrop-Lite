@@ -680,7 +680,7 @@ When an approved change occurs, Role B updates this document and communicates th
 | Role | Member Name | Approval |
 |---|---|---|
 | Role A — Transport Core | Arisha Arif | Approved |
-| Role B — Network Application | __________________ | Pending |
+| Role B — Network Application | Rohaan | Approved |
 | Role C — Visualization and Diagnosis | __________________ | Pending |
 
 **Document Status:** Draft v1.2 — Awaiting team approval.
