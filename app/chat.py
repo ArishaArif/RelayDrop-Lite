@@ -88,23 +88,23 @@ class Chat:
     def _accept_loop(self):
         while not self._stop.is_set():
             try:
-                conn, _addr = self._server.accept()
+                conn, addr = self._server.accept()
             except socket.timeout:
                 continue
             except OSError:
                 break
-            threading.Thread(target=self._serve, args=(conn,), daemon=True).start()
+            threading.Thread(target=self._serve, args=(conn, addr[0]), daemon=True).start()
 
-    def _serve(self, conn):
+    def _serve(self, conn, sender_ip):
         conn.settimeout(10)
         try:
             with conn, conn.makefile("r", encoding="utf-8", newline="\n") as f:
                 for line in f:
-                    self._handle_line(line)
+                    self._handle_line(line, sender_ip)
         except (OSError, ValueError):
             pass
 
-    def _handle_line(self, line):
+    def _handle_line(self, line, sender_ip):
         line = line.strip()
         if not line:
             return
@@ -116,6 +116,8 @@ class Chat:
         except (ValueError, KeyError, TypeError, AttributeError):
             return                                    # malformed line, ignore
         peer = self.discovery.find_by_name(sender)
+        if peer is None:
+            peer = self.discovery.find_by_ip(sender_ip)
         # The browser ignores messages whose peer_id is not a string, so use a fallback
         record = {"peer_id": peer["id"] if peer else f"unknown:{sender}",
                   "from": sender, "text": text, "ts": ts}

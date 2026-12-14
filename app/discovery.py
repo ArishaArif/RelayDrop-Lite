@@ -4,6 +4,7 @@ import socket
 import threading
 import time
 import uuid
+import ipaddress
 
 from app import config
 
@@ -54,6 +55,47 @@ class Discovery:
         with self._lock:
             peer = self._peers.get(peer_id)
             return dict(peer) if peer else None
+
+    def find_by_ip(self, ip):
+        with self._lock:
+            for peer in self._peers.values():
+                if peer["ip"] == ip:
+                    return dict(peer)
+        return None
+
+    def add_peer(self, ip, instance=0):
+        """Add a persistent peer for a known IPv4 address and instance number."""
+        try:
+            address = ipaddress.ip_address(str(ip))
+            if address.version != 4:
+                raise ValueError("IP is not IPv4")
+        except (TypeError, ValueError):
+            raise ValueError("ip must be a valid IPv4 address")
+        if isinstance(instance, bool) or not isinstance(instance, int) or not 0 <= instance <= 99:
+            raise ValueError("instance must be an integer from 0 to 99")
+
+        chat_port = config.CHAT_BASE_PORT + config.INSTANCE_STEP * instance
+        data_port = config.DATA_BASE_PORT + config.INSTANCE_STEP * instance
+        peer_id = f"manual-{address}-{instance}"
+        name = str(address) if instance == 0 else f"{address}#{instance}"
+        entry = {
+            "id": peer_id,
+            "name": name,
+            "ip": str(address),
+            "chat_port": chat_port,
+            "data_port": data_port,
+            "last_seen": None,
+            "manual": True,
+        }
+        with self._lock:
+            for existing_id, existing in list(self._peers.items()):
+                if (existing_id == peer_id or
+                    (existing.get("manual") and existing["ip"] == str(address) and
+                     existing["chat_port"] == chat_port)):
+                    del self._peers[existing_id]
+            self._peers[peer_id] = entry
+        self._notify_if_changed()
+        return dict(entry)
 
     # ---------- internals ----------
     def _public_list(self):
@@ -124,10 +166,16 @@ class Discovery:
                 "chat_port": int(msg["chat_port"]),
                 "data_port": int(msg["data_port"]),
                 "last_seen": time.monotonic(),
+                "manual": False,
             }
         except (ValueError, KeyError, TypeError):
             return                                    # not one of ours, ignore
         with self._lock:
+            for existing_id, existing in list(self._peers.items()):
+                if (existing.get("manual") and
+                    existing["ip"] == ip and
+                    existing["chat_port"] == entry["chat_port"]):
+                    del self._peers[existing_id]
             self._peers[peer_id] = entry
         self._notify_if_changed()
 
@@ -136,7 +184,9 @@ class Discovery:
             now = time.monotonic()
             with self._lock:
                 stale = [pid for pid, p in self._peers.items()
-                         if now - p["last_seen"] > config.PEER_TIMEOUT]
+                         if not p.get("manual") and
+                         p["last_seen"] is not None and
+                         now - p["last_seen"] > config.PEER_TIMEOUT]
                 for pid in stale:
                     del self._peers[pid]
             if stale:

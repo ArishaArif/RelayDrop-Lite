@@ -58,6 +58,13 @@
               <span class="peer-state idle">--</span>
             </li>
           </ul>
+          <form class="manual-peer-form" id="manual-peer-form">
+            <label class="sr-only" for="manual-peer-ip">Peer IP address</label>
+            <input id="manual-peer-ip" type="text" inputmode="decimal" placeholder="IP address" required>
+            <label class="sr-only" for="manual-peer-instance">Peer instance</label>
+            <input id="manual-peer-instance" type="number" min="0" max="99" value="0" required>
+            <button type="submit" aria-label="Add peer">+</button>
+          </form>
         </div>
       </section>
 

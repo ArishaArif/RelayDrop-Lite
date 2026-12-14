@@ -205,6 +205,36 @@ body {
   list-style: none;
 }
 
+.manual-peer-form {
+  display: grid;
+  grid-template-columns: 1fr 56px 34px;
+  gap: 6px;
+  margin: 0 8px;
+  padding: 7px 0 8px;
+  border-top: 2px solid var(--border);
+}
+
+.manual-peer-form input,
+.manual-peer-form button {
+  min-width: 0;
+  height: 28px;
+  border: 2px solid var(--border);
+  border-radius: 5px;
+  background: var(--white);
+  font-family: "Courier New", monospace;
+  font-size: 9px;
+}
+
+.manual-peer-form input {
+  padding: 0 6px;
+}
+
+.manual-peer-form button {
+  border-color: var(--ink);
+  background: var(--mint);
+  font-weight: 900;
+}
+
 .peer {
   height: 48px;
   display: flex;

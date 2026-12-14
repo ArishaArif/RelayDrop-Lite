@@ -147,3 +147,18 @@ def on_set_faults(data):
     state["faults"] = {"loss_percent": loss, "delay_ms": delay}
     state["transfer"].set_faults(loss, delay)
     print(f"[faults] loss={loss}% delay={delay}ms")
+
+
+@socketio.on("add_peer")
+def on_add_peer(data):
+    if not isinstance(data, dict):
+        emit("error", {"code": "invalid_peer",
+                       "message": "add_peer needs ip and optional instance."})
+        return
+    try:
+        ip = data["ip"]
+        instance = data.get("instance", 0)
+        state["discovery"].add_peer(ip, instance)
+    except (KeyError, AttributeError, ValueError, TypeError):
+        emit("error", {"code": "invalid_peer",
+                       "message": "Peer IP must be valid IPv4 and instance must be 0-99."})
