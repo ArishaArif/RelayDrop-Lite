@@ -3,7 +3,7 @@
 **Course:** Computer Networks — Section F2  
 **Project:** RelayDrop Lite  
 **Version:** 1.2  
-**Status:** Draft — Pending approval from Roles A, B, and C  
+**Status:** Draft — Pending approval from Roles B, and C  
 **Revision:** Incorporates the five agreed fixes from v1.1 and resolves the four gaps raised in the Role C contract review (initial browser state, manual peer ports, congestion reaction to concurrent timeouts, empty-file progress). Items marked *Proposed* need confirmation from the named roles before this version is approved.
 
 ---
@@ -679,7 +679,7 @@ When an approved change occurs, Role B updates this document and communicates th
 
 | Role | Member Name | Approval |
 |---|---|---|
-| Role A — Transport Core | __________________ | Pending |
+| Role A — Transport Core | Arisha Arif | Approved |
 | Role B — Network Application | __________________ | Pending |
 | Role C — Visualization and Diagnosis | __________________ | Pending |
 
