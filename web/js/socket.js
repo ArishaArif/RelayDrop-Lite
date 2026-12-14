@@ -26,6 +26,9 @@
   const progressStats = document.querySelector(".progress-stats");
   const lossInput = document.getElementById("loss");
   const delayInput = document.getElementById("delay");
+  const manualPeerForm = document.getElementById("manual-peer-form");
+  const manualPeerIp = document.getElementById("manual-peer-ip");
+  const manualPeerInstance = document.getElementById("manual-peer-instance");
   let selectedPeerId = null;
   let socket = null;
   let chatHasLiveMessages = false;
@@ -497,6 +500,20 @@
   if (delayInput) {
     delayInput.addEventListener("input", function () {
       scheduleFaultUpdate(delayInput);
+    });
+  }
+
+  if (manualPeerForm) {
+    manualPeerForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (!socket || !socket.connected) {
+        showApplicationError({ code: "not_connected", message: "Cannot add a peer while disconnected" });
+        return;
+      }
+      const ip = manualPeerIp ? manualPeerIp.value.trim() : "";
+      const instance = manualPeerInstance ? Number(manualPeerInstance.value) : 0;
+      if (!ip) return;
+      socket.emit("add_peer", { ip: ip, instance: instance });
     });
   }
 
