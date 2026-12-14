@@ -2,6 +2,9 @@
 import socket
 import json
 import os
+import math
+import random
+import time
 
 from transport.protocol import (
     pack_packet,
@@ -14,18 +17,25 @@ from transport.protocol import (
     MAX_PAYLOAD
 )
 
+META_SEQ = 0xFFFFFFFF
+SENDER_WINDOW_SIZE = 8
+TEMPORARY_DATA_LOSS_RATE = 0.10
+PACKET_TIMEOUT = 0.5
+MAX_RETRIES = 8
+
 
 def send_and_wait_ack(sock, packet, peer_address, expected_seq):
-    sock.settimeout(0.5)
+    """Send one control packet and wait for its matching ACK."""
+    sock.settimeout(PACKET_TIMEOUT)
 
-    max_retries = 8
-
-    for attempt in range(max_retries):
+    for attempt in range(MAX_RETRIES):
         sock.sendto(packet, peer_address)
 
         try:
             while True:
-                response, sender_address = sock.recvfrom(HEADER_SIZE + MAX_PAYLOAD)
+                response, sender_address = sock.recvfrom(
+                    HEADER_SIZE + MAX_PAYLOAD
+                )
 
                 if sender_address != peer_address:
                     continue
@@ -42,9 +52,106 @@ def send_and_wait_ack(sock, packet, peer_address, expected_seq):
                     return True
 
         except socket.timeout:
-            print(f"Timeout: retransmitting packet {expected_seq}")
+            print(
+                f"Timeout: retransmitting control packet "
+                f"{expected_seq} (attempt {attempt + 1})"
+            )
 
     return False
+
+
+def send_data_selective_repeat(sock, file_path, peer_address, total_chunks):
+    """Send DATA packets using an 8-packet Selective Repeat window."""
+    base = 0
+    next_seq = 0
+    outstanding = {}
+
+    sock.settimeout(0.05)
+
+    with open(file_path, "rb") as file:
+        chunks = [
+            file.read(MAX_PAYLOAD)
+            for _ in range(total_chunks)
+        ]
+
+        while base < total_chunks:
+
+            # Fill the sender window with new DATA packets.
+            while (
+                next_seq < total_chunks
+                and next_seq < base + SENDER_WINDOW_SIZE
+            ):
+                packet = pack_packet(DATA, next_seq, payload=chunks[next_seq])
+
+                # Each packet gets its own timer and retry counter.
+                outstanding[next_seq] = {
+                    "packet": packet,
+                    "sent_at": time.monotonic(),
+                    "retries": 0
+                }
+
+                if random.random() < TEMPORARY_DATA_LOSS_RATE:
+                    print(f"Simulated DATA drop: chunk {next_seq}")
+                else:
+                    sock.sendto(packet, peer_address)
+                    print(f"Sent chunk {next_seq}")
+
+                next_seq += 1
+
+            # Check every outstanding packet's individual timer.
+            now = time.monotonic()
+
+            for seq in list(outstanding):
+                packet_info = outstanding[seq]
+
+                if now - packet_info["sent_at"] >= PACKET_TIMEOUT:
+                    if packet_info["retries"] >= MAX_RETRIES:
+                        print(f"Failed: chunk {seq} exceeded retry limit.")
+                        return False
+
+                    sock.sendto(packet_info["packet"], peer_address)
+
+                    packet_info["sent_at"] = time.monotonic()
+                    packet_info["retries"] += 1
+
+                    print(f"Timeout: retransmitting chunk {seq}")
+
+            # Process ACKs. ACKs can arrive in any order.
+            try:
+                response, sender_address = sock.recvfrom(
+                    HEADER_SIZE + MAX_PAYLOAD
+                )
+
+                if sender_address != peer_address:
+                    continue
+
+                try:
+                    decoded = unpack_packet(response)
+                except ValueError:
+                    continue
+
+                if decoded["type"] != ACK:
+                    continue
+
+                ack_seq = decoded["seq"]
+
+                if ack_seq in outstanding:
+                    del outstanding[ack_seq]
+                    print(f"Chunk {ack_seq} acknowledged")
+
+                    # Move the window forward only when its
+                    # earliest unacknowledged packet is ACKed.
+                    while (
+                        base < next_seq
+                        and base not in outstanding
+                    ):
+                        base += 1
+
+            except socket.timeout:
+                # The next loop checks all individual timers.
+                continue
+
+    return True
 
 
 def send_file(file_path, peer_ip, peer_port):
@@ -53,53 +160,56 @@ def send_file(file_path, peer_ip, peer_port):
         return False
 
     peer_address = (socket.gethostbyname(peer_ip), peer_port)
-
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
     try:
         filename = os.path.basename(file_path)
         filesize = os.path.getsize(file_path)
 
+        total_chunks = math.ceil(filesize / MAX_PAYLOAD)
+
         metadata = {
-            "filename": filename,
-            "filesize": filesize
+            "file_name": filename,
+            "file_size": filesize,
+            "total_chunks": total_chunks
         }
 
         metadata_payload = json.dumps(metadata).encode("utf-8")
 
-        meta_packet = pack_packet(META, 0, payload=metadata_payload)
+        meta_packet = pack_packet(
+            META,
+            META_SEQ,
+            payload=metadata_payload
+        )
 
         print("Sending file information...")
 
-        if not send_and_wait_ack(sock, meta_packet, peer_address, 0):
+        if not send_and_wait_ack(
+            sock, meta_packet, peer_address, META_SEQ
+        ):
             print("Failed to receive META acknowledgement.")
             return False
 
         print("Metadata acknowledged.")
 
-        seq = 0
+        # Empty files have zero DATA chunks, so this
+        # function immediately completes successfully.
+        if total_chunks > 0:
+            success = send_data_selective_repeat(
+                sock, file_path, peer_address, total_chunks
+            )
 
-        with open(file_path, "rb") as file:
-            while True:
-                chunk = file.read(MAX_PAYLOAD)
+            if not success:
+                return False
 
-                if not chunk:
-                    break
-
-                data_packet = pack_packet(DATA, seq, payload=chunk)
-
-                if not send_and_wait_ack(sock, data_packet, peer_address, seq):
-                    print(f"Failed to send chunk {seq}.")
-                    return False
-
-                print(f"Chunk {seq} acknowledged.")
-                seq += 1
-
-        fin_packet = pack_packet(FIN, seq)
+        # FIN sequence is exactly total_chunks.
+        fin_packet = pack_packet(FIN, total_chunks)
 
         print("Sending FIN...")
 
-        if not send_and_wait_ack(sock, fin_packet, peer_address, seq):
+        if not send_and_wait_ack(
+            sock, fin_packet, peer_address, total_chunks
+        ):
             print("Failed to receive FIN acknowledgement.")
             return False
 
