@@ -1,26 +1,48 @@
 import os
 import socket
 
-from flask import Flask, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 from flask_socketio import SocketIO, emit
 
 from app import config
 from app.chat import Chat, ChatError
 from app.discovery import Discovery
+from app.transfer import TransferError, TransferManager
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB_DIR = os.path.join(BASE_DIR, "web")
 
 app = Flask(__name__, static_folder=WEB_DIR, static_url_path="")
+app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024
 socketio = SocketIO(app, async_mode="threading", cors_allowed_origins="*")
 
-state = {"discovery": None, "chat": None, "self": {},
+state = {"discovery": None, "chat": None, "transfer": None, "self": {},
          "faults": {"loss_percent": 0, "delay_ms": 0}}
 
 
 @app.route("/")
 def index():
     return send_from_directory(WEB_DIR, "index.html")
+
+
+@app.route("/upload", methods=["POST"])
+def upload():
+    file = request.files.get("file")
+    peer_id = request.form.get("peer_id", "")
+    if file is None or not peer_id:
+        return jsonify(ok=False, error={"code": "invalid_upload",
+                                        "message": "Upload needs a file and a peer_id."}), 400
+    try:
+        transfer_id = state["transfer"].start_send(file, peer_id)
+    except TransferError as e:
+        return jsonify(ok=False, error={"code": e.code, "message": e.message}), e.status
+    return jsonify(ok=True, transfer_id=transfer_id)
+
+
+@app.errorhandler(413)
+def too_large(_error):
+    return jsonify(ok=False, error={"code": "file_too_large",
+                                    "message": "The file is larger than 200 MB."}), 413
 
 
 def get_peers():
@@ -51,8 +73,16 @@ def start_services(instance):
     except RuntimeError:
         chat.stop()
         raise
+    transfer = TransferManager(BASE_DIR, ports["data"], discovery, socketio.emit)
+    try:
+        transfer.start_receiver()
+    except OSError as e:
+        chat.stop()
+        discovery.stop()
+        raise RuntimeError(f"Cannot start the file receiver on UDP port {ports['data']}: {e}")
     state["discovery"] = discovery
     state["chat"] = chat
+    state["transfer"] = transfer
     state["self"] = {"id": discovery.id, "name": name, "instance": instance,
                      "chat_port": ports["chat"], "data_port": ports["data"],
                      "web_port": ports["web"]}
@@ -60,7 +90,7 @@ def start_services(instance):
 
 
 def stop_services():
-    for key in ("chat", "discovery"):
+    for key in ("transfer", "chat", "discovery"):
         if state[key]:
             state[key].stop()
 
@@ -101,3 +131,19 @@ def on_send_chat(data):
         state["chat"].send_chat(peer_id, text)
     except ChatError as e:
         emit("error", {"code": e.code, "message": e.message})
+
+
+@socketio.on("set_faults")
+def on_set_faults(data):
+    try:
+        loss = float(data["loss_percent"])
+        delay = float(data["delay_ms"])
+        if not (0 <= loss <= 100) or not (0 <= delay <= 10000):
+            raise ValueError("out of range")
+    except (KeyError, TypeError, ValueError):
+        emit("error", {"code": "invalid_faults",
+                       "message": "Loss must be 0-100 % and delay 0-10000 ms."})
+        return
+    state["faults"] = {"loss_percent": loss, "delay_ms": delay}
+    state["transfer"].set_faults(loss, delay)
+    print(f"[faults] loss={loss}% delay={delay}ms")
