@@ -681,9 +681,9 @@ When an approved change occurs, Role B updates this document and communicates th
 |---|---|---|
 | Role A — Transport Core | Arisha Arif | Approved |
 | Role B — Network Application | Rohaan | Approved |
-| Role C — Visualization and Diagnosis | __________________ | Pending |
+| Role C — Visualization and Diagnosis | Bakhtawar Fatima | Approved |
 
-**Document Status:** Draft v1.2 — Awaiting team approval.
+**Document Status:** Draft v1.2 — Approved by all roles.
 
 ### Revision History
 

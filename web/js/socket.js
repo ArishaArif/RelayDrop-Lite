@@ -87,6 +87,12 @@
       }
     } else if (event.type === "transfer_done") {
       setTransferPercent(100);
+      if (progressStats) {
+        progressStats.firstElementChild.textContent = activeFileSize === 0
+          ? "0 / 0 chunks"
+          : formatBytes(activeFileSize) + " / " + formatBytes(activeFileSize);
+        progressStats.lastElementChild.textContent = "Complete";
+      }
       completedTransferIds.add(event.transfer_id);
       activeTransferId = null;
       activeFileSize = null;
@@ -296,18 +302,10 @@
     uploadInProgress = true;
     setTransferProgress(file.name, 0, file.size);
     if (progressStats) progressStats.lastElementChild.textContent = "Uploading";
+    if (progressStats) progressStats.firstElementChild.textContent = "Uploading file to server";
 
     const request = new XMLHttpRequest();
     request.open("POST", "/upload", true);
-    request.upload.addEventListener("progress", function (progressEvent) {
-      if (progressEvent.lengthComputable) {
-        setTransferPercent(progressEvent.loaded / progressEvent.total * 100);
-        if (progressStats) {
-          progressStats.firstElementChild.textContent =
-            formatBytes(progressEvent.loaded) + " / " + formatBytes(progressEvent.total);
-        }
-      }
-    });
     request.addEventListener("load", function () {
       let response;
       try {
