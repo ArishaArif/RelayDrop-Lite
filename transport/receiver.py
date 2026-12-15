@@ -1,4 +1,4 @@
-
+import threading
 import socket
 import json
 import os
@@ -33,6 +33,21 @@ def get_available_filename(save_dir, filename):
     return path
 
 
+def get_receiver_window(reorder_buffer):
+    """Return the number of free slots in the receiver buffer."""
+    return max(0, RECEIVER_BUFFER_SIZE - len(reorder_buffer))
+
+
+def send_ack(sock, seq, sender_address, reorder_buffer):
+    """Send an ACK with the current advertised receive window."""
+    ack = pack_packet(
+        ACK,
+        seq,
+        window=get_receiver_window(reorder_buffer)
+    )
+    sock.sendto(ack, sender_address)
+
+
 def receive_file(
     port,
     save_dir,
@@ -61,7 +76,7 @@ def receive_file(
     metadata_received = False
     finished = False
 
-    # Holds valid DATA packets that arrived ahead of expected_seq.
+    # Stores valid DATA packets that arrive ahead of expected_seq.
     reorder_buffer = {}
 
     print(f"Receiver listening on {host}:{port}")
@@ -86,6 +101,7 @@ def receive_file(
             seq = decoded["seq"]
             payload = decoded["payload"]
 
+            # ---------------- META ----------------
             if packet_type == META:
 
                 if seq != META_SEQ or finished:
@@ -124,14 +140,18 @@ def receive_file(
                     expected_size = filesize
                     total_chunks = chunks
                     original_filename = filename
+
                     output_path = get_available_filename(
-                        save_dir, filename
+                        save_dir,
+                        filename
                     )
 
                     output_file = open(output_path, "wb")
                     metadata_received = True
 
-                    print(f"Receiving: {os.path.basename(output_path)}")
+                    print(
+                        f"Receiving: {os.path.basename(output_path)}"
+                    )
 
                 elif (
                     filesize != expected_size
@@ -140,9 +160,15 @@ def receive_file(
                 ):
                     continue
 
-                ack = pack_packet(ACK, META_SEQ)
-                sock.sendto(ack, sender_address)
+                # META ACK advertises available receiver capacity.
+                send_ack(
+                    sock,
+                    META_SEQ,
+                    sender_address,
+                    reorder_buffer
+                )
 
+            # ---------------- DATA ----------------
             elif packet_type == DATA:
 
                 if not metadata_received or finished:
@@ -151,7 +177,7 @@ def receive_file(
                 if seq >= total_chunks:
                     continue
 
-                # Confirm the packet has the expected payload length.
+                # Validate the exact expected payload length.
                 expected_payload_size = min(
                     MAX_PAYLOAD,
                     expected_size - (seq * MAX_PAYLOAD)
@@ -161,25 +187,22 @@ def receive_file(
                     continue
 
                 if seq < expected_seq:
-                    # Already written: acknowledge duplicate, don't write it.
-                    ack = pack_packet(ACK, seq)
-                    sock.sendto(ack, sender_address)
+                    # Already written: ACK duplicate without rewriting.
+                    send_ack(
+                        sock,
+                        seq,
+                        sender_address,
+                        reorder_buffer
+                    )
                     continue
 
                 if seq >= expected_seq + RECEIVER_BUFFER_SIZE:
                     # Outside the receiver's current buffer window.
                     continue
 
+                # Buffer the packet if it has not arrived before.
                 if seq not in reorder_buffer:
                     reorder_buffer[seq] = payload
-
-                # ACK every valid packet, including out-of-order packets.
-                ack = pack_packet(
-                    ACK,
-                    seq,
-                    window=RECEIVER_BUFFER_SIZE - len(reorder_buffer)
-                )
-                sock.sendto(ack, sender_address)
 
                 # Write all consecutive chunks now available.
                 while expected_seq in reorder_buffer:
@@ -192,12 +215,26 @@ def receive_file(
 
                     expected_seq += 1
 
+                # ACK after writing so the advertised window reflects
+                # the actual remaining buffer capacity.
+                send_ack(
+                    sock,
+                    seq,
+                    sender_address,
+                    reorder_buffer
+                )
+
+            # ---------------- FIN ----------------
             elif packet_type == FIN:
 
                 if finished:
                     if seq == total_chunks:
-                        ack = pack_packet(ACK, seq)
-                        sock.sendto(ack, sender_address)
+                        send_ack(
+                            sock,
+                            seq,
+                            sender_address,
+                            reorder_buffer
+                        )
                     continue
 
                 if (
@@ -212,11 +249,73 @@ def receive_file(
 
                     print("File received successfully")
 
-                    ack = pack_packet(ACK, seq)
-                    sock.sendto(ack, sender_address)
+                    send_ack(
+                        sock,
+                        seq,
+                        sender_address,
+                        reorder_buffer
+                    )
 
     finally:
         if output_file is not None:
             output_file.close()
 
         sock.close()
+
+class ReceiverHandle:
+    """Controls a receiver running in a background thread."""
+
+    def __init__(self, thread, stop_event):
+        self._thread = thread
+        self._stop_event = stop_event
+
+    def stop(self):
+        """Stop the receiver and wait for its thread to finish."""
+        self._stop_event.set()
+        self._thread.join()
+
+    def is_alive(self):
+        """Return whether the receiver thread is still running."""
+        return self._thread.is_alive()
+
+
+def start_receiver(save_dir, port, emit_event=None):
+    """
+    Start a UDP receiver in a background thread.
+
+    Returns a ReceiverHandle that can stop the receiver.
+    """
+    stop_event = threading.Event()
+    ready_event = threading.Event()
+    startup_errors = []
+
+    def receiver_worker():
+        try:
+            receive_file(
+                port=port,
+                save_dir=save_dir,
+                stop_event=stop_event,
+                ready_event=ready_event
+            )
+        except Exception as exc:
+            startup_errors.append(exc)
+            ready_event.set()
+
+    thread = threading.Thread(
+        target=receiver_worker,
+        name=f"RelayDrop-Receiver-{port}",
+        daemon=True
+    )
+
+    thread.start()
+
+    # Wait until the socket is bound or startup fails.
+    ready_event.wait()
+
+    if startup_errors:
+        thread.join()
+        raise RuntimeError(
+            f"Could not start receiver on port {port}"
+        ) from startup_errors[0]
+
+    return ReceiverHandle(thread, stop_event)
