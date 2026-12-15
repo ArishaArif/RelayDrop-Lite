@@ -17,7 +17,9 @@ The transport layer currently includes:
 - Selective Repeat ARQ with a sliding window (Day 2).
 - Out-of-order packet buffering at the receiver.
 - Individual packet retransmission timers.
-- Simulated DATA packet loss for reliability testing.
+- Adaptive retransmission timeout using RTT estimation (Day 3).
+- Karn's algorithm to avoid ambiguous RTT measurements.
+- Thread-safe FaultInjector for configurable packet loss and delay (Day 3).
 
 ## 2. Packet Protocol
 
@@ -97,7 +99,6 @@ The sender was upgraded to Selective Repeat with a fixed window size of 8.
 - Maintains a separate retransmission timer for every outstanding packet.
 - Processes ACKs independently.
 - Retransmits only packets whose timers expire.
-- Uses temporary random 10% DATA packet loss for testing.
 
 ### Receiver
 
@@ -111,25 +112,140 @@ The sender was upgraded to Selective Repeat with a fixed window size of 8.
 
 ### Packet Loss Recovery
 
-For testing, the sender randomly drops approximately 10% of outgoing DATA packets.
+The original Day 2 implementation used temporary random 10% outgoing DATA packet loss for testing.
 
-When a packet is dropped, its ACK is not received. Its individual timer eventually expires, and the sender retransmits that packet.
+When a packet was dropped, its individual timer eventually expired, and the sender retransmitted it.
 
-The receiver can then continue processing buffered packets in the correct order.
+This temporary mechanism was removed in Day 3 and replaced with the configurable FaultInjector.
 
-This temporary random-loss mechanism will be replaced by the shared FaultInjector in Day 3.
+## 6. Day 3 — Adaptive Timeout and Fault Injection
 
-## 6. Testing
+Day 3 improves retransmission behavior by introducing adaptive timeout estimation and configurable network fault simulation.
 
-Run the protocol tests:
+### 6.1 RTT Estimation
+
+The sender measures the Round-Trip Time (RTT) of DATA packets using their transmission and acknowledgement times.
+
+Instead of using a permanently fixed timeout, it dynamically estimates network conditions.
+
+The implementation uses the following formulas:
+
+**Estimated RTT:**
+
+`EstimatedRTT = (1 - α) × EstimatedRTT + α × SampleRTT`
+
+**RTT Deviation:**
+
+`DevRTT = (1 - β) × DevRTT + β × |SampleRTT - EstimatedRTT|`
+
+**Retransmission Timeout:**
+
+`Timeout = EstimatedRTT + 4 × DevRTT`
+
+Parameters:
+
+- α (alpha) = 0.125
+- β (beta) = 0.25
+
+For the first valid RTT sample:
+
+- EstimatedRTT is initialized to SampleRTT.
+- DevRTT is initialized to half of SampleRTT.
+
+Subsequent valid samples update the estimates and dynamically adjust the retransmission timeout.
+
+### 6.2 Karn's Algorithm
+
+Retransmitted packets are excluded from RTT estimation.
+
+If a packet is retransmitted, its ACK cannot reliably identify whether it acknowledges the original transmission or a retransmission.
+
+To avoid ambiguous measurements:
+
+- The sender records whether a packet has been retransmitted.
+- RTT is updated only for packets acknowledged without retransmission.
+- RTT samples for retransmitted packets are ignored.
+
+This prevents inaccurate RTT measurements from affecting the timeout calculation.
+
+### 6.3 FaultInjector
+
+The temporary random DATA-loss mechanism was replaced with a reusable, thread-safe `FaultInjector` in `transport/faults.py`.
+
+It supports two configurable network conditions:
+
+**Packet loss**
+
+`set_loss(percent)`
+
+Sets the probability of dropping a packet, expressed as a percentage from 0 to 100.
+
+**Artificial delay**
+
+`set_delay(ms)`
+
+Adds a configurable delay in milliseconds before a packet continues.
+
+The injector:
+
+- Uses a thread lock to protect configuration values.
+- Allows loss and delay settings to be updated safely.
+- Applies simulated faults to outgoing DATA packets.
+- Applies simulated faults to incoming DATA ACKs.
+- Returns whether a packet should be dropped.
+
+When a DATA packet is dropped, it remains in the sender's outstanding window. Its individual retransmission timer can therefore recover it.
+
+When an ACK is dropped, the sender eventually retransmits the corresponding DATA packet if it remains unacknowledged.
+
+### 6.4 Day 3 Integration Test
+
+The local transfer demonstration uses:
+
+| Setting | Value |
+|---|---:|
+| Test file | 1 MB |
+| Simulated packet loss | 5% |
+| Artificial delay | 2 ms |
+
+The test demonstrated:
+
+- Incoming ACK packet drops.
+- A retransmitted DATA packet being dropped.
+- Timeout-based retransmission and recovery.
+- RTT estimation updates.
+- Karn's algorithm ignoring retransmitted packet samples.
+- Successful completion of the file transfer.
+
+**File integrity verification:**
+
+Original SHA-256:
+
+`67870dfc9c64e7aa270a3f7e8051ae65d207f93fc3df04d7572e6365af69cd0d`
+
+Received SHA-256:
+
+`67870dfc9c64e7aa270a3f7e8051ae65d207f93fc3df04d7572e6365af69cd0d`
+
+**Result: SUCCESS — Both files matched despite injected network faults.**
+
+## 7. Testing
+
+Run the complete test suite:
+
+`python -m pytest -v`
+
+Run individual test modules:
 
 `python -m pytest transport/tests/test_protocol.py -v`
 
-Run the receiver tests:
-
 `python -m pytest transport/tests/test_receiver.py -v`
 
-Run the local transfer demonstration:
+`python -m pytest transport/tests/test_congestion.py -v`
+
+`python -m pytest transport/tests/test_faults.py -v`
+
+Run the local transfer demonstration with Day 3 fault injection:
 
 `python -m transport.demo_local`
 
@@ -144,9 +260,12 @@ The tests cover:
 - Out-of-order packet handling.
 - Duplicate packet handling.
 - Empty-file transfers.
-- File integrity verification.
+- RTT estimation and adaptive timeout calculations.
+- Invalid RTT sample handling.
+- FaultInjector loss and delay configuration.
+- Invalid fault settings and packet types.
 
-## 7. Day 2 Benchmark Results
+## 8. Day 2 Benchmark Results
 
 A 1 MB file was transferred using both Stop-and-Wait and Selective Repeat over localhost.
 
@@ -165,15 +284,9 @@ Selective Repeat was approximately **26.2% faster on average** in these five loc
 
 Both implementations produced matching SHA-256 hashes in every run.
 
-### Packet Loss Demonstration
-
-The 10% DATA-loss demonstration completed successfully.
-
-The sender retransmitted dropped chunks, the receiver reconstructed the file in order, and the original and received SHA-256 hashes matched.
-
 **Note:** Benchmark results are specific to the local test environment and should not be interpreted as a universal performance guarantee.
 
-## 8. Module Structure
+## 9. Module Structure
 
 ```text
 transport/
@@ -182,17 +295,20 @@ transport/
 ├── sender.py
 ├── sender_stop_wait.py
 ├── receiver.py
+├── congestion.py
+├── faults.py
 ├── demo_local.py
 ├── benchmark_day2.py
 │
 └── tests/
     ├── test_protocol.py
-    └── test_receiver.py
+    ├── test_receiver.py
+    ├── test_congestion.py
+    └── test_faults.py
 ```
 
-## 9. Upcoming Work
+## 10. Upcoming Work
 
-- Day 3: Adaptive retransmission timeout and Karn's algorithm.
-- Day 3: Shared FaultInjector for simulated packet loss and delay.
-- Day 4: Congestion control and receiver-advertised flow control.
-- Day 4: Integration with the application layer event interface.
+- Day 4: Congestion control.
+- Day 4: Receiver-advertised flow control.
+- Day 4: Integration with the application-layer event interface.
