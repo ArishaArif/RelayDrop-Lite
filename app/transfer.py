@@ -25,6 +25,9 @@ try:
 except Exception:
     MAX_PAYLOAD = 1000
 
+# Set to False once Role A's start_receiver() handles several files and emits
+# transfer_start / transfer_done to its emit_event callback.
+USE_PRINT_WRAPPER = True
 
 class TransferError(Exception):
     def __init__(self, code, message, status=400):
@@ -150,18 +153,17 @@ class TransferManager:
 
     # ---------- receiving ----------
     def start_receiver(self):
-        if self._start_receiver:
-            self._receiver = self._start_receiver(self.received_dir, self.data_port,
-                                                  self._on_receiver_event)
-            return
         try:
             module = importlib.import_module("transport.receiver")
         except Exception:
             module = None
-        if module is not None and hasattr(module, "receive_file"):
+        if USE_PRINT_WRAPPER and module is not None and hasattr(module, "receive_file"):
             self._receiver = _LegacyReceiver(module, self.received_dir, self.data_port,
                                              self._announce_received)
             self._receiver.start()
+        elif self._start_receiver:
+            self._receiver = self._start_receiver(self.received_dir, self.data_port,
+                                                  self._on_receiver_event)
         else:
             print("[transfer] no receiver found in transport/ yet, files cannot be received")
 
