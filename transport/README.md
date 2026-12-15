@@ -20,6 +20,10 @@ The transport layer currently includes:
 - Adaptive retransmission timeout using RTT estimation (Day 3).
 - Karn's algorithm to avoid ambiguous RTT measurements.
 - Thread-safe FaultInjector for configurable packet loss and delay (Day 3).
+- Congestion control using Slow Start and Congestion Avoidance (Day 4).
+- Receiver-advertised flow control using `rwnd` (Day 4).
+- Dynamic sender window based on congestion and receiver capacity (Day 4).
+- Transfer lifecycle events for monitoring transmission progress (Day 4).
 
 ## 2. Packet Protocol
 
@@ -229,7 +233,172 @@ Received SHA-256:
 
 **Result: SUCCESS — Both files matched despite injected network faults.**
 
-## 7. Testing
+## 7. Day 4 — Congestion Control and Receiver Flow Control
+
+Day 4 upgrades the sender from a fixed-size Selective Repeat window to dynamic congestion-controlled transmission.
+
+The sender now considers both network congestion and receiver buffer capacity before transmitting DATA packets.
+
+### 7.1 Congestion Controller
+
+The congestion controller is implemented in `transport/congestion.py`.
+
+It maintains two main variables:
+
+- `cwnd`: Congestion window, representing the sender's current transmission allowance.
+- `ssthresh`: Slow Start Threshold, determining when the sender switches from Slow Start to Congestion Avoidance.
+
+Initial values:
+
+| Variable | Initial value |
+|---|---:|
+| cwnd | 1 |
+| ssthresh | 64 |
+
+### 7.2 Slow Start
+
+Initially, the sender operates in Slow Start while:
+
+`cwnd < ssthresh`
+
+For every newly acknowledged DATA packet:
+
+`cwnd = cwnd + 1`
+
+This increases the congestion window as acknowledgements arrive.
+
+### 7.3 Congestion Avoidance
+
+When:
+
+`cwnd >= ssthresh`
+
+the sender switches to Congestion Avoidance.
+
+For every newly acknowledged DATA packet:
+
+`cwnd = cwnd + (1 / cwnd)`
+
+This provides a more gradual increase in the congestion window.
+
+### 7.4 Timeout-Based Congestion Control
+
+When a packet timeout occurs:
+
+- `ssthresh` is reduced to half the current congestion window, with a minimum value of 2.
+- `cwnd` is reset to 1.
+- The sender returns to Slow Start.
+
+The controller tracks loss episodes so multiple concurrent timeouts do not repeatedly reduce the congestion window during the same loss episode.
+
+A valid new ACK ends the current loss episode.
+
+### 7.5 Receiver-Advertised Window (rwnd)
+
+The receiver has a reorder buffer with a capacity of 32 packets.
+
+It advertises its available buffer capacity in ACK packets.
+
+The receiver window is calculated as:
+
+`rwnd = 32 - len(reorder_buffer)`
+
+This informs the sender how many additional packets the receiver can currently accommodate.
+
+### 7.6 Dynamic Sending Window
+
+The sender no longer uses the fixed Day 2 window size of 8.
+
+Instead, the effective transmission window is:
+
+`Effective Window = min(cwnd, rwnd)`
+
+This combines congestion control and receiver flow control.
+
+The sender:
+
+- Tracks outstanding DATA packets.
+- Uses the current congestion window.
+- Updates its receiver window from incoming ACKs.
+- Sends new packets only when transmission capacity is available.
+- Maintains individual retransmission timers for outstanding packets.
+
+### 7.7 Day 4 Timeout and Retransmission Handling
+
+The sender uses individual packet timers with the adaptive timeout estimator from Day 3.
+
+When an outstanding packet expires:
+
+- A timeout event is emitted.
+- Congestion control reacts to the loss episode.
+- The expired packet is retransmitted.
+- Its retransmission status is recorded for Karn's algorithm.
+- The retransmission counter is updated.
+
+The sender fails the transfer after eight consecutive individual timeouts. A valid new ACK resets the consecutive-timeout counter.
+
+### 7.8 Transfer Events
+
+The sender exposes an event callback through its public `send_file()` API.
+
+Events include:
+
+| Event | Purpose |
+|---|---|
+| `transfer_start` | Indicates that a transfer has started. |
+| `sent` | Reports the first transmission of a DATA packet. |
+| `retransmit` | Reports packet retransmission. |
+| `ack` | Reports a newly acknowledged packet and its RTT sample. |
+| `drop` | Reports simulated DATA or ACK packet loss. |
+| `timeout` | Reports an expired packet timer. |
+| `cwnd` | Reports congestion, receiver window, and RTT statistics. |
+| `transfer_done` | Reports successful transfer completion. |
+| `transfer_failed` | Reports transfer failure and its reason. |
+
+Events contain a `type` and elapsed time `t`, along with event-specific fields.
+
+The application layer is responsible for assigning and attaching the unique `transfer_id` when forwarding events to the browser.
+
+### 7.9 Public Transport APIs
+
+**Send File:**
+
+`send_file(path, peer_ip, peer_port, emit_event, faults) -> bool`
+
+- Sends a file to the specified peer.
+- Uses the provided event callback.
+- Applies the supplied FaultInjector.
+- Blocks until the transfer finishes.
+- Returns `True` on success and `False` on failure.
+
+**Start Receiver:**
+
+`start_receiver(save_dir, port, emit_event) -> handle`
+
+- Starts the receiver in a background thread.
+- Listens on the specified UDP port.
+- Saves received files in the specified directory.
+- Returns a handle with a `stop()` method.
+
+### 7.10 Day 4 Verification
+
+The following checks have been completed:
+
+- Congestion controller initialization and RTT estimator tests.
+- Adaptive timeout and Karn's algorithm retained.
+- Receiver start and stop lifecycle tested.
+- Dynamic congestion and receiver-window logic implemented.
+- Fault-injected 1 MB transfer completed successfully.
+- Original and received SHA-256 hashes matched.
+- Missing-file failure event tested successfully.
+
+Current test result:
+
+**9 tests passed.**
+
+The application-layer `transfer_id` wrapper and event forwarding remain part of Role B's integration responsibilities.
+
+## 8. Testing
 
 Run the complete test suite:
 
@@ -245,7 +414,7 @@ Run individual test modules:
 
 `python -m pytest transport/tests/test_faults.py -v`
 
-Run the local transfer demonstration with Day 3 fault injection:
+Run the local transfer demonstration with fault injection:
 
 `python -m transport.demo_local`
 
@@ -262,10 +431,11 @@ The tests cover:
 - Empty-file transfers.
 - RTT estimation and adaptive timeout calculations.
 - Invalid RTT sample handling.
+- Congestion controller initialization.
 - FaultInjector loss and delay configuration.
 - Invalid fault settings and packet types.
 
-## 8. Day 2 Benchmark Results
+## 9. Day 2 Benchmark Results
 
 A 1 MB file was transferred using both Stop-and-Wait and Selective Repeat over localhost.
 
@@ -286,7 +456,7 @@ Both implementations produced matching SHA-256 hashes in every run.
 
 **Note:** Benchmark results are specific to the local test environment and should not be interpreted as a universal performance guarantee.
 
-## 9. Module Structure
+## 10. Module Structure
 
 ```text
 transport/
@@ -307,8 +477,9 @@ transport/
     └── test_faults.py
 ```
 
-## 10. Upcoming Work
+## 11. Upcoming Work
 
-- Day 4: Congestion control.
-- Day 4: Receiver-advertised flow control.
-- Day 4: Integration with the application-layer event interface.
+- Complete application-layer integration with Role B.
+- Attach unique `transfer_id` values to transport events through the application callback.
+- Forward transport events to the browser through the application server.
+- Verify end-to-end file transfer through the integrated application.

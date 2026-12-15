@@ -6,7 +6,7 @@ from transport.congestion import RttEstimator
 def test_initial_timeout():
     estimator = RttEstimator()
 
-    assert estimator.get_timeout() == 0.5
+    assert estimator.get_timeout() == 1.0
 
 
 def test_first_rtt_sample():
