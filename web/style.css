@@ -41,8 +41,10 @@ body {
 body {
   display: grid;
   place-items: center;
-  height: 100vh;
-  overflow: hidden;
+  min-height: 100vh;
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .desktop {
@@ -53,7 +55,7 @@ body {
   background: rgba(255, 250, 242, .82);
   box-shadow: 5px 5px 0 rgba(72, 66, 105, .22);
   overflow: hidden;
-  zoom: min(calc((100vw - 32px) / 1248px), calc((100vh - 32px) / 688px));
+  zoom: min(calc((100vw - 32px) / 1248px), 1.5);
 }
 
 .topbar {
@@ -914,19 +916,20 @@ canvas {
   body {
     width: 100vw;
     min-width: 0;
-    min-height: 0;
+    min-height: 100vh;
   }
 
   body {
     display: grid;
-    height: 100vh;
-    overflow: hidden;
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
     place-items: center;
   }
 
   .desktop {
     transform: none;
-    zoom: min(calc((100vw - 32px) / 1248px), calc((100vh - 32px) / 688px));
+    zoom: min(calc((100vw - 32px) / 1248px), 1.5);
   }
 }
 
