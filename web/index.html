@@ -27,6 +27,7 @@
         <header class="window-title">
           <h2 id="peers-heading">Peers</h2>
           <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <button class="window-toggle" type="button" aria-label="Maximize Peers window" aria-pressed="false"></button>
         </header>
         <div class="window-body">
           <ul class="peer-list">
@@ -72,6 +73,7 @@
         <header class="window-title">
           <h2 id="chat-heading">Chat</h2>
           <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <button class="window-toggle" type="button" aria-label="Maximize Chat window" aria-pressed="false"></button>
         </header>
         <div class="window-body chat-body">
           <div class="messages">
@@ -96,6 +98,7 @@
         <header class="window-title">
           <h2 id="transfer-heading">Transfer</h2>
           <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <button class="window-toggle" type="button" aria-label="Maximize Transfer window" aria-pressed="false"></button>
         </header>
         <div class="window-body transfer-body">
           <label class="file-picker" for="file-input">
@@ -122,6 +125,7 @@
             <span><i class="retry"></i>Retry</span>
             <span><i class="drop"></i>Drop</span>
           </div>
+          <button class="window-toggle" type="button" aria-label="Maximize Packet View window" aria-pressed="false"></button>
         </header>
         <div class="canvas-shell">
           <canvas id="packet-canvas" width="320" height="160" aria-label="Packet transfer animation">Packet transfer animation</canvas>
@@ -137,6 +141,7 @@
         <header class="window-title">
           <h2 id="graph-heading">Congestion Graph</h2>
           <div class="graph-values"><span>CWND <strong>24</strong></span><span>SST <strong>16</strong></span></div>
+          <button class="window-toggle" type="button" aria-label="Maximize Congestion Graph window" aria-pressed="false"></button>
         </header>
         <div class="graph-content">
           <div class="canvas-shell">
@@ -163,6 +168,7 @@
         <header class="window-title">
           <h2 id="controls-heading">Controls</h2>
           <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <button class="window-toggle" type="button" aria-label="Maximize Controls window" aria-pressed="false"></button>
         </header>
         <div class="window-body controls-body">
           <div class="control">
@@ -180,6 +186,7 @@
         <header class="window-title">
           <h2 id="diagnosis-heading">Diagnosis</h2>
           <span class="live-badge">LIVE</span>
+          <button class="window-toggle" type="button" aria-label="Maximize Diagnosis window" aria-pressed="false"></button>
         </header>
         <div class="window-body diagnosis-body" aria-live="polite" aria-atomic="true">
           <div class="diagnosis-icon" aria-hidden="true">!</div>
@@ -192,6 +199,7 @@
     </div>
   </main>
   <script src="vendor/socket.io.min.js" defer></script>
+  <script src="js/window_controls.js" defer></script>
   <script src="js/viz.js" defer></script>
   <script src="js/graph.js" defer></script>
   <script src="js/stats.js" defer></script>

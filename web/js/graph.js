@@ -197,6 +197,24 @@
     }
   }
 
+  function resize() {
+    const shell = canvas.parentElement;
+    if (!shell) {
+      return;
+    }
+
+    const scale = Math.max(1, Math.floor(Math.min(
+      shell.clientWidth / width,
+      shell.clientHeight / height
+    )));
+    if (canvas.width !== width * scale || canvas.height !== height * scale) {
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+    }
+    context.setTransform(scale, 0, 0, scale, 0, 0);
+    draw();
+  }
+
   function reset(nextTransferId) {
     transferId = nextTransferId;
     samples.length = 0;
@@ -283,12 +301,13 @@
   }
 
   window.CwndGraph = {
-    handleEvent: handleEvent
+    handleEvent: handleEvent,
+    resize: resize
   };
 
   window.addEventListener("mock-event", function (event) {
     handleEvent(event.detail);
   });
   reset(null);
-  draw();
+  resize();
 }());

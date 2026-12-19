@@ -108,6 +108,46 @@
     return events;
   }
 
+  function createFastLanTimeline(options) {
+    const settings = Object.assign({
+      transferId: "mock-fast-lan-001",
+      fileName: "fast-lan-1kb.bin",
+      fileSize: 1024,
+      totalChunks: 1
+    }, options || {});
+    const events = [];
+
+    function add(type, time, fields) {
+      events.push(Object.assign({
+        type: type,
+        t: time,
+        transfer_id: settings.transferId
+      }, fields));
+    }
+
+    add("transfer_start", 0, {
+      file_name: settings.fileName,
+      file_size: settings.fileSize,
+      total_chunks: settings.totalChunks
+    });
+    add("cwnd", 0, {
+      cwnd: 1,
+      ssthresh: 16,
+      rwnd: 32,
+      est_rtt_ms: 2,
+      dev_rtt_ms: 0,
+      timeout_ms: 10
+    });
+    add("sent", 0.001, { seq: 0 });
+    add("ack", 0.003, { seq: 0, rtt_ms: 2 });
+    add("transfer_done", 0.003, {
+      duration_s: 0.003,
+      retransmissions: 0
+    });
+
+    return events;
+  }
+
   function emitMockEvents(events, intervalMs) {
     let index = 0;
     const delay = typeof intervalMs === "number" ? intervalMs : 120;
@@ -123,7 +163,10 @@
         root.dispatchEvent(new root.CustomEvent("mock-event", { detail: event }));
       }
       if (index < events.length) {
-        timer = root.setTimeout(emitNext, delay);
+        const nextDelay = intervalMs === "event-time"
+          ? Math.max(0, (events[index].t - event.t) * 1000)
+          : delay;
+        timer = root.setTimeout(emitNext, nextDelay);
       }
     }
 
@@ -141,15 +184,19 @@
 
   const api = {
     createTransferTimeline: createTransferTimeline,
+    createFastLanTimeline: createFastLanTimeline,
     emitMockEvents: emitMockEvents,
     start: function (options) {
       if (root.__relayDropMockRunning) {
         return root.__relayDropMockRunning;
       }
       const settings = options || {};
+      const fastLan = settings.scenario === "fast-lan";
       root.__relayDropMockRunning = emitMockEvents(
-        createTransferTimeline(settings.timeline),
-        settings.intervalMs
+        fastLan
+          ? createFastLanTimeline(settings.timeline)
+          : createTransferTimeline(settings.timeline),
+        settings.intervalMs === undefined && fastLan ? "event-time" : settings.intervalMs
       );
       return root.__relayDropMockRunning;
     }
@@ -165,13 +212,18 @@
 
   if (typeof root.document !== "undefined") {
     const params = new URLSearchParams(root.location ? root.location.search : "");
-    if (params.get("mock") === "1") {
+    const mockMode = params.get("mock");
+    const fastLan = mockMode === "fast-lan" || params.get("scenario") === "fast-lan";
+    if (mockMode === "1" || fastLan) {
+      const options = fastLan
+        ? { scenario: "fast-lan", intervalMs: "event-time" }
+        : { intervalMs: 120 };
       if (root.document.readyState === "loading") {
         root.document.addEventListener("DOMContentLoaded", function () {
-          api.start({ intervalMs: 120 });
+          api.start(options);
         }, { once: true });
       } else {
-        api.start({ intervalMs: 120 });
+        api.start(options);
       }
     }
   }
