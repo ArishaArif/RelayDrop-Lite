@@ -14,6 +14,9 @@
   const receiverX = width - 94;
   const centerY = Math.floor(height / 2);
   const packets = [];
+  const maxSprites = 30;
+  const visualDuration = 1200;
+  const burstDuration = 300;
   const packetsBySequence = new Map();
   const speedControl = document.getElementById("packet-speed");
   const speedOutput = document.getElementById("packet-speed-value");
@@ -52,87 +55,121 @@
         transferId: event.transfer_id,
         seq: event.seq,
         currentData: null,
-        timedOut: false,
-        acked: false
+        dataArrived: false,
+        ackRequested: false,
+        ackDropped: false,
+        ackPacket: null,
+        ackReceived: false,
+        complete: false
       };
       packetsBySequence.set(key, record);
     }
     return record;
   }
 
-  function addPacket(event, kind, fromX, toX, color, size, dropped) {
-    const midpoint = (fromX + toX) / 2;
+  function addPacket(event, kind, fromX, toX, color, size, record) {
+    if (packets.length >= maxSprites) {
+      return null;
+    }
+
     const packet = {
       transferId: event.transfer_id,
       seq: event.seq,
       kind: kind,
+      record: record,
       fromX: fromX,
-      toX: dropped ? midpoint : toX,
+      toX: toX,
       x: fromX,
       y: packetY(event.seq || 0),
-      color: dropped ? colors.drop : color,
+      color: color,
       size: size,
       age: 0,
-      duration: dropped ? 450 : 760,
-      state: dropped ? "dropped" : "moving",
+      duration: visualDuration,
+      state: "moving",
       timedOut: false
     };
     packets.push(packet);
     return packet;
   }
 
-  function fadePacket(packet, duration) {
-    packet.state = "fading";
-    packet.age = 0;
-    packet.duration = duration;
+  function getDropProgress(seq) {
+    return 0.4 + (Math.abs(seq) % 31) / 30 * 0.3;
   }
 
-  function markDropped(packet, direction) {
-    const midpoint = (senderX + receiverX) / 2;
-    packet.state = "dropped";
-    packet.color = colors.drop;
-    packet.fromX = packet.x;
-    packet.toX = direction === "right"
-      ? Math.max(packet.x, midpoint)
-      : Math.min(packet.x, midpoint);
+  function markDropped(packet) {
+    if (packet.state === "dropping" || packet.state === "burst") {
+      return;
+    }
+
+    const progress = getDropProgress(packet.seq);
+    const fullDistance = packet.toX - packet.fromX;
+    const dropPoint = packet.fromX + fullDistance * progress;
+    const currentX = packet.x;
+    const targetX = fullDistance > 0
+      ? Math.max(currentX, dropPoint)
+      : Math.min(currentX, dropPoint);
+    const remainingDistance = Math.abs(targetX - currentX);
+
+    packet.state = "dropping";
+    packet.fromX = currentX;
+    packet.toX = targetX;
     packet.age = 0;
-    packet.duration = 450;
+    packet.duration = fullDistance === 0
+      ? 0
+      : visualDuration * remainingDistance / Math.abs(fullDistance);
     packet.timedOut = false;
   }
 
+  function startAck(record) {
+    if (!record.ackRequested || !record.dataArrived || record.ackPacket) {
+      return;
+    }
+
+    const packet = addPacket(
+      { transfer_id: record.transferId, seq: record.seq },
+      "ack",
+      receiverX,
+      senderX,
+      colors.ack,
+      5,
+      record
+    );
+    if (!packet) {
+      return;
+    }
+
+    record.ackRequested = false;
+    record.ackPacket = packet;
+    if (record.ackDropped) {
+      markDropped(packet);
+    }
+  }
+
   function handleDrop(event, record) {
-    const kind = event.kind;
-    if (kind !== "data" && kind !== "ack") {
+    if (event.kind !== "data" && event.kind !== "ack") {
       console.error("Packet visualization received an invalid drop kind.", event);
       return false;
     }
 
-    let packet = null;
-    if (kind === "data") {
-      packet = record.currentData;
+    if (event.kind === "data") {
+      let packet = record.currentData;
+      if (!packet && !record.dataArrived) {
+        packet = addPacket(event, "data", senderX, receiverX, colors.data, 8, record);
+        record.currentData = packet;
+      }
+      if (packet) {
+        markDropped(packet);
+      }
     } else {
-      for (let index = packets.length - 1; index >= 0; index--) {
-        const candidate = packets[index];
-        if (candidate.transferId === event.transfer_id &&
-            candidate.seq === event.seq &&
-            candidate.kind === "ack" &&
-            candidate.state !== "dropped" &&
-            candidate.state !== "fading") {
-          packet = candidate;
-          break;
-        }
+      record.ackDropped = true;
+      record.ackRequested = true;
+      if (record.ackPacket) {
+        record.ackRequested = false;
+        markDropped(record.ackPacket);
+      } else {
+        startAck(record);
       }
     }
-
-    if (packet) {
-      markDropped(packet, kind === "data" ? "right" : "left");
-    } else if (kind === "ack") {
-      packet = addPacket(event, "ack", receiverX, senderX, colors.drop, 5, true);
-    } else {
-      packet = addPacket(event, "data", senderX, receiverX, colors.drop, 8, true);
-      record.currentData = packet;
-    }
-
     return true;
   }
 
@@ -145,35 +182,28 @@
       const record = getPacketRecord(message);
       if (!record) return false;
       if (!record.currentData) {
-        record.currentData = addPacket(message, "data", senderX, receiverX, colors.data, 8, false);
-        if (record.timedOut) {
-          record.currentData.state = "timedout";
-          record.currentData.timedOut = true;
-        } else if (record.acked) {
-          fadePacket(record.currentData, 180);
-        }
+        record.currentData = addPacket(message, "data", senderX, receiverX, colors.data, 8, record);
       }
       return true;
     } else if (message.type === "retransmit") {
       const record = getPacketRecord(message);
       if (!record) return false;
-      if (record.currentData && record.currentData.state !== "dropped") {
-        fadePacket(record.currentData, 180);
-      }
-      record.timedOut = false;
-      record.acked = false;
-      record.currentData = addPacket(message, "data", senderX, receiverX, colors.orange, 8, false);
+      record.dataArrived = false;
+      record.ackRequested = false;
+      record.ackDropped = false;
+      record.ackReceived = false;
+      record.ackPacket = null;
+      record.currentData = addPacket(message, "data", senderX, receiverX, colors.orange, 8, record);
       return true;
     } else if (message.type === "ack") {
       const record = getPacketRecord(message);
       if (!record) return false;
-      if (record.currentData && record.currentData.state !== "dropped") {
-        fadePacket(record.currentData, 180);
+      if (record.ackReceived) {
+        return true;
       }
-      record.currentData = null;
-      record.timedOut = false;
-      record.acked = true;
-      addPacket(message, "ack", receiverX, senderX, colors.ack, 5, false);
+      record.ackReceived = true;
+      record.ackRequested = true;
+      startAck(record);
       return true;
     } else if (message.type === "drop") {
       const record = getPacketRecord(message);
@@ -181,10 +211,7 @@
     } else if (message.type === "timeout") {
       const record = getPacketRecord(message);
       if (!record) return false;
-      record.timedOut = true;
-      if (record.currentData && record.currentData.state !== "dropped" &&
-          record.currentData.state !== "fading") {
-        record.currentData.state = "timedout";
+      if (record.currentData && record.currentData.state === "moving") {
         record.currentData.timedOut = true;
       }
       return true;
@@ -194,14 +221,9 @@
         console.error("Packet visualization received a terminal event without transfer_id.", message);
         return false;
       }
-      packets.forEach(function (packet) {
-        if (packet.transferId === message.transfer_id && packet.state !== "dropped") {
-          fadePacket(packet, 180);
-        }
-      });
-      packetsBySequence.forEach(function (record, key) {
+      packetsBySequence.forEach(function (record) {
         if (record.transferId === message.transfer_id) {
-          packetsBySequence.delete(key);
+          record.complete = true;
         }
       });
       return true;
@@ -311,12 +333,10 @@
 
   function drawPacket(packet) {
     const progress = Math.min(packet.age / packet.duration, 1);
-    if (packet.state === "moving" || packet.state === "dropped") {
+    if (packet.state === "moving" || packet.state === "dropping") {
       packet.x = packet.fromX + (packet.toX - packet.fromX) * progress;
-    } else if (packet.state === "waiting") {
-      packet.x = packet.toX;
     }
-    const alpha = packet.state === "dropped" || packet.state === "fading" ? 1 - progress : 1;
+    const alpha = packet.state === "burst" ? 1 - progress : 1;
     const size = packet.size;
 
     context.globalAlpha = alpha;
@@ -336,7 +356,17 @@
     );
     context.globalAlpha = 1;
 
-    if (packet.timedOut && packet.state === "timedout") {
+    if (packet.state === "burst") {
+      context.globalAlpha = alpha;
+      context.strokeStyle = colors.drop;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(packet.x, packet.y, 3 + progress * 8, 0, Math.PI * 2);
+      context.stroke();
+      context.globalAlpha = 1;
+    }
+
+    if (packet.timedOut && packet.state === "moving") {
       context.fillStyle = colors.ink;
       context.font = "bold 9px 'Courier New', monospace";
       context.textAlign = "center";
@@ -359,21 +389,49 @@
 
     for (let index = packets.length - 1; index >= 0; index--) {
       const packet = packets[index];
-      if (packet.state === "moving" || packet.state === "dropped" || packet.state === "fading") {
+      if (packet.state === "moving" || packet.state === "dropping" || packet.state === "burst") {
         packet.age += elapsed * speed;
       }
-      if (packet.state === "moving" && packet.age >= packet.duration) {
+      if ((packet.state === "moving" || packet.state === "dropping") &&
+          packet.age >= packet.duration) {
         packet.age = packet.duration;
-        if (packet.kind === "data") {
-          packet.state = "waiting";
+        packet.x = packet.toX;
+        if (packet.state === "dropping") {
+          packet.state = "burst";
+          packet.color = colors.drop;
+          packet.age = 0;
+          packet.duration = burstDuration;
+        } else if (packet.kind === "data") {
+          packets.splice(index, 1);
+          if (packet.record.currentData === packet) {
+            packet.record.currentData = null;
+            packet.record.dataArrived = true;
+            startAck(packet.record);
+          }
         } else {
           packets.splice(index, 1);
+          if (packet.record.ackPacket === packet) {
+            packet.record.ackPacket = null;
+          }
         }
-      } else if ((packet.state === "dropped" || packet.state === "fading") &&
-                 packet.age >= packet.duration) {
+      } else if (packet.state === "burst" && packet.age >= packet.duration) {
         packets.splice(index, 1);
+        if (packet.kind === "data" && packet.record.currentData === packet) {
+          packet.record.currentData = null;
+        } else if (packet.kind === "ack" && packet.record.ackPacket === packet) {
+          packet.record.ackPacket = null;
+        }
       }
     }
+
+    packetsBySequence.forEach(function (record) {
+      startAck(record);
+    });
+    packetsBySequence.forEach(function (record, key) {
+      if (record.complete && !record.currentData && !record.ackPacket && !record.ackRequested) {
+        packetsBySequence.delete(key);
+      }
+    });
 
     drawFrame();
     window.requestAnimationFrame(animate);
@@ -392,9 +450,29 @@
     }
   }
 
+  function resize() {
+    const shell = canvas.parentElement;
+    if (!shell) {
+      return;
+    }
+
+    const scale = Math.max(1, Math.floor(Math.min(
+      shell.clientWidth / width,
+      shell.clientHeight / height
+    )));
+    if (canvas.width !== width * scale || canvas.height !== height * scale) {
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      context.imageSmoothingEnabled = false;
+    }
+    context.setTransform(scale, 0, 0, scale, 0, 0);
+    drawFrame();
+  }
+
   window.PacketViz = {
     setSpeed: setSpeed,
     handleEvent: handleEvent,
+    resize: resize,
     getSpeed: function () {
       return speed;
     }
@@ -409,5 +487,6 @@
   window.addEventListener("mock-event", function (event) {
     handleEvent(event.detail);
   });
+  resize();
   window.requestAnimationFrame(animate);
 }());
