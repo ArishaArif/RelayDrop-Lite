@@ -25,6 +25,11 @@ def index():
     return send_from_directory(WEB_DIR, "index.html")
 
 
+@app.route("/favicon.ico")
+def favicon():
+    return "", 204
+
+
 @app.route("/upload", methods=["POST"])
 def upload():
     file = request.files.get("file")
