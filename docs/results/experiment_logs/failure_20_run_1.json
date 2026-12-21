@@ -1,0 +1,134 @@
+{
+  "loss_percent": 20,
+  "run": 1,
+  "transfer_time_s": 31.2235,
+  "packets_sent": 283,
+  "retransmissions": 183,
+  "retransmission_pct": 64.66,
+  "avg_rtt_ms": 0.647,
+  "hash_ok": false,
+  "success": false,
+  "error": "",
+  "failure_reason": "Eight consecutive timeouts.",
+  "last_events": [
+    {
+      "type": "timeout",
+      "t": 30.718232299997908,
+      "seq": 346,
+      "timeout_ms": 200.0
+    },
+    {
+      "type": "retransmit",
+      "t": 30.718248199998925,
+      "seq": 346,
+      "reason": "timeout"
+    },
+    {
+      "type": "timeout",
+      "t": 30.71845789999861,
+      "seq": 348,
+      "timeout_ms": 200.0
+    },
+    {
+      "type": "retransmit",
+      "t": 30.718477899998106,
+      "seq": 348,
+      "reason": "timeout"
+    },
+    {
+      "type": "drop",
+      "t": 30.71848189999946,
+      "seq": 348,
+      "kind": "data"
+    },
+    {
+      "type": "drop",
+      "t": 30.71875149999687,
+      "seq": 345,
+      "kind": "ack"
+    },
+    {
+      "type": "drop",
+      "t": 30.71898709999732,
+      "seq": 346,
+      "kind": "ack"
+    },
+    {
+      "type": "timeout",
+      "t": 30.957755799998267,
+      "seq": 345,
+      "timeout_ms": 200.0
+    },
+    {
+      "type": "retransmit",
+      "t": 30.95780879999802,
+      "seq": 345,
+      "reason": "timeout"
+    },
+    {
+      "type": "drop",
+      "t": 30.957825499997853,
+      "seq": 345,
+      "kind": "data"
+    },
+    {
+      "type": "timeout",
+      "t": 30.957854999996925,
+      "seq": 346,
+      "timeout_ms": 200.0
+    },
+    {
+      "type": "retransmit",
+      "t": 30.957873799998197,
+      "seq": 346,
+      "reason": "timeout"
+    },
+    {
+      "type": "timeout",
+      "t": 30.95809670000017,
+      "seq": 348,
+      "timeout_ms": 200.0
+    },
+    {
+      "type": "retransmit",
+      "t": 30.958136399996874,
+      "seq": 348,
+      "reason": "timeout"
+    },
+    {
+      "type": "drop",
+      "t": 30.95867029999863,
+      "seq": 346,
+      "kind": "ack"
+    },
+    {
+      "type": "drop",
+      "t": 30.959136899997247,
+      "seq": 348,
+      "kind": "ack"
+    },
+    {
+      "type": "timeout",
+      "t": 31.21783609999693,
+      "seq": 345,
+      "timeout_ms": 200.0
+    },
+    {
+      "type": "retransmit",
+      "t": 31.217879299998458,
+      "seq": 345,
+      "reason": "timeout"
+    },
+    {
+      "type": "timeout",
+      "t": 31.21812339999815,
+      "seq": 346,
+      "timeout_ms": 200.0
+    },
+    {
+      "type": "transfer_failed",
+      "t": 31.220173399997293,
+      "reason": "Eight consecutive timeouts."
+    }
+  ]
+}
