@@ -9,11 +9,13 @@ def main():
     parser = argparse.ArgumentParser(description="RelayDrop Lite")
     parser.add_argument("--instance", type=int, default=0,
                         help="instance number, shifts ports so two copies can run on one laptop")
+    parser.add_argument("--no-discovery", action="store_true",
+                        help="do not broadcast or listen; peers must be added manually (for testing add_peer)")
     args = parser.parse_args()
 
     ports = config.get_ports(args.instance)
     try:
-        discovery = start_services(args.instance)
+        discovery = start_services(args.instance, discovery_enabled=not args.no_discovery)
     except RuntimeError as e:
         print(f"Startup failed: {e}")
         sys.exit(1)
