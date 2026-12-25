@@ -65,7 +65,7 @@ def emit_chat_message(msg):
     socketio.emit("chat_message", msg)
 
 
-def start_services(instance):
+def start_services(instance, discovery_enabled=True):
     ports = config.get_ports(instance)
     name = socket.gethostname()
     if instance:
@@ -73,11 +73,14 @@ def start_services(instance):
     discovery = Discovery(name, ports["chat"], ports["data"], on_change=emit_peers)
     chat = Chat(name, ports["chat"], discovery, on_message=emit_chat_message)
     chat.start()                    # first, so we never advertise a port we failed to bind
-    try:
-        discovery.start()
-    except RuntimeError:
-        chat.stop()
-        raise
+    if discovery_enabled:
+        try:
+            discovery.start()
+        except RuntimeError:
+            chat.stop()
+            raise
+    else:
+        print("[discovery] disabled: add peers manually in the page")
     transfer = TransferManager(BASE_DIR, ports["data"], discovery, socketio.emit)
     try:
         transfer.start_receiver()
