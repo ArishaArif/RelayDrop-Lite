@@ -1,0 +1,3 @@
+loss_percent,run,transfer_time_s,packets_sent,retransmissions,retransmission_pct,avg_rtt_ms,hash_ok,success,error,failure_reason
+10,2,85.5306,1883,486,25.81,0.818,True,True,,
+20,1,31.2235,283,183,64.66,0.647,False,False,,Eight consecutive timeouts.

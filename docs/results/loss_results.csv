@@ -1,0 +1,13 @@
+loss_percent,run,transfer_time_s,packets_sent,retransmissions,retransmission_pct,avg_rtt_ms,hash_ok,success,error
+0,1,0.4802,2098,0,0.0,6.835,True,True,
+0,2,0.4359,2098,0,0.0,6.331,True,True,
+0,3,0.451,2098,0,0.0,6.549,True,True,
+5,1,44.5161,1971,237,12.02,0.786,True,True,
+5,2,39.2713,2000,215,10.75,0.904,True,True,
+5,3,37.8255,2008,222,11.06,0.918,True,True,
+10,1,88.6445,1891,498,26.34,0.597,True,True,
+10,2,0.2726,28,7,25.0,0.948,False,False,
+10,3,87.7784,1889,505,26.73,0.582,True,True,
+20,1,175.589,1439,1015,70.54,0.52,False,False,
+20,2,209.7996,1690,1176,69.59,0.645,True,True,
+20,3,187.7545,1684,1087,64.55,0.614,True,True,

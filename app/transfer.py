@@ -28,7 +28,7 @@ except Exception:
 # Set to False once Role A's start_receiver() handles several files and emits
 # transfer_start / transfer_done to its emit_event callback.
 USE_PRINT_WRAPPER = True
-
+RECEIVER_LINGER = 4.0   # seconds to keep answering a repeated FIN before restarting
 class TransferError(Exception):
     def __init__(self, code, message, status=400):
         super().__init__(message)
@@ -123,9 +123,17 @@ class _LegacyReceiver:
             name, self._name = self._name, None
             path = os.path.join(self._save_dir, name)
             size = os.path.getsize(path) if os.path.exists(path) else 0
-            self._stop_event.set()              # this receiver instance is finished
-            self._spawn(self._thread)           # a fresh one takes over
+            timer = threading.Timer(RECEIVER_LINGER, self._restart,
+                                    args=(self._stop_event, self._thread))
+            timer.daemon = True
+            timer.start()                       # keep answering a repeated FIN for a few seconds         # a fresh one takes over
             self._on_file(name, size)
+
+    def _restart(self, old_event, old_thread):
+            if self._stopped:
+                return
+            old_event.set()
+            self._spawn(old_thread)
 
 
 class TransferManager:
