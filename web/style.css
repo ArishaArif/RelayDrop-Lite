@@ -74,17 +74,11 @@ body {
   gap: 12px;
 }
 
-.brand-icon {
-  width: 48px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border: 3px solid var(--ink);
-  border-radius: 7px;
-  background: var(--pink);
-  box-shadow: 4px 4px 0 var(--ink);
-  font-size: 16px;
-  font-weight: 900;
+.brand-logo {
+  width: 70px;
+  height: 43px;
+  flex: 0 0 auto;
+  image-rendering: pixelated;
 }
 
 .brand h1 {
@@ -469,12 +463,14 @@ body {
 }
 
 .message {
+  min-width: 0;
   max-width: 82%;
   padding: 6px 8px;
   border: 2px solid var(--border);
   border-radius: 7px;
   background: var(--white);
   font-size: calc(9px * var(--ui-scale));
+  overflow-wrap: anywhere;
 }
 
 .message strong {
