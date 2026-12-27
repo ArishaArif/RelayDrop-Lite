@@ -37,6 +37,7 @@
   let uploadInProgress = false;
   const completedTransferIds = new Set();
   let faultTimer = null;
+  let peerCountBeforeUpdate = null;
 
   function setConnectionStatus(status, label) {
     if (!connection) return;
@@ -118,8 +119,17 @@
       peerList.appendChild(empty);
       selectedPeerId = null;
       if (chatInput) chatInput.placeholder = "Select a peer...";
+      if (peerCountBeforeUpdate !== null && peerCountBeforeUpdate > 0) {
+        showApplicationError({
+          code: "peer_disconnected",
+          message: "Peer left the network. Select a peer again when one reconnects."
+        });
+      }
+      peerCountBeforeUpdate = 0;
       return;
     }
+
+    peerCountBeforeUpdate = peers.length;
 
     const selectedPeerStillPresent = peers.some(function (peer) {
       return peer && peer.id === selectedPeerId;
@@ -144,6 +154,18 @@
       const avatar = document.createElement("span");
       avatar.className = "peer-avatar" + (index % 2 === 1 ? " pink" : index % 3 === 2 ? " mint" : "");
       avatar.setAttribute("aria-hidden", "true");
+      const monitor = document.createElement("span");
+      monitor.className = "peer-pc-monitor";
+      const screen = document.createElement("span");
+      screen.className = "peer-pc-screen";
+      monitor.appendChild(screen);
+      const stand = document.createElement("span");
+      stand.className = "peer-pc-stand";
+      const keyboard = document.createElement("span");
+      keyboard.className = "peer-pc-keyboard";
+      avatar.appendChild(monitor);
+      avatar.appendChild(stand);
+      avatar.appendChild(keyboard);
 
       const info = document.createElement("span");
       info.className = "peer-info";
@@ -199,9 +221,17 @@
 
   function showApplicationError(error) {
     const diagnosisText = document.querySelector(".diagnosis-body p");
+    const diagnosisStatus = document.querySelector(".diagnosis-body strong");
     if (!diagnosisText) return;
     const code = error && error.code ? error.code + ": " : "";
     const message = error && error.message ? error.message : "Unknown application error";
+    if (diagnosisStatus) {
+      diagnosisStatus.textContent =
+        error && error.code === "peer_disconnected" ? "Peer disconnected" :
+        error && error.code === "transfer_failed" ? "Transfer failed" :
+        error && error.code === "socket_disconnected" ? "Disconnected" :
+        "Application notice";
+    }
     diagnosisText.textContent = code + message;
   }
 
@@ -388,6 +418,10 @@
 
   socket.on("disconnect", function (reason) {
     setConnectionStatus("status-disconnected", "Disconnected");
+    showApplicationError({
+      code: "socket_disconnected",
+      message: "Browser disconnected from the RelayDrop server."
+    });
     console.warn("Socket.IO disconnected:", reason);
   });
 

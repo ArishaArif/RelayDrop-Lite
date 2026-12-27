@@ -148,6 +148,73 @@
     return events;
   }
 
+  function createDiagnosisScenarioTimeline(scenario) {
+    const settings = {
+      transferId: "mock-diagnosis-" + scenario,
+      fileName: "diagnosis-" + scenario + ".bin",
+      fileSize: 50000,
+      totalChunks: 20
+    };
+    const events = [];
+
+    function add(type, time, fields) {
+      events.push(Object.assign({
+        type: type,
+        t: time,
+        transfer_id: settings.transferId
+      }, fields));
+    }
+
+    add("transfer_start", 0, {
+      file_name: settings.fileName,
+      file_size: settings.fileSize,
+      total_chunks: settings.totalChunks
+    });
+
+    if (scenario === "0-loss") {
+      add("cwnd", 0.01, { cwnd: 4, ssthresh: 16, rwnd: 32, est_rtt_ms: 50, dev_rtt_ms: 8, timeout_ms: 82 });
+      for (let seq = 0; seq < 20; seq++) {
+        add("sent", 0.02 + seq * 0.02, { seq: seq });
+        add("ack", 0.025 + seq * 0.02, { seq: seq, rtt_ms: 50 });
+      }
+    } else if (scenario === "5-loss") {
+      add("cwnd", 0.01, { cwnd: 4, ssthresh: 16, rwnd: 32, est_rtt_ms: 50, dev_rtt_ms: 8, timeout_ms: 82 });
+      for (let seq = 0; seq < 19; seq++) {
+        add("sent", 0.02 + seq * 0.02, { seq: seq });
+        add("ack", 0.025 + seq * 0.02, { seq: seq, rtt_ms: 50 });
+      }
+      add("retransmit", 0.43, { seq: 19, reason: "timeout" });
+      add("ack", 0.44, { seq: 19, rtt_ms: null });
+    } else if (scenario === "15-loss") {
+      add("cwnd", 0.01, { cwnd: 2, ssthresh: 8, rwnd: 32, est_rtt_ms: 50, dev_rtt_ms: 8, timeout_ms: 82 });
+      for (let seq = 0; seq < 12; seq++) {
+        add("sent", 0.02 + seq * 0.02, { seq: seq });
+        if (seq === 3 || seq === 8) {
+          add("drop", 0.03 + seq * 0.02, { seq: seq, kind: "data" });
+          add("timeout", 0.08 + seq * 0.02, { seq: seq, timeout_ms: 82 });
+          add("retransmit", 0.09 + seq * 0.02, { seq: seq, reason: "timeout" });
+        }
+        add("ack", 0.12 + seq * 0.02, { seq: seq, rtt_ms: seq === 3 || seq === 8 ? null : 50 });
+      }
+    } else if (scenario === "300-delay") {
+      add("cwnd", 0.01, { cwnd: 8, ssthresh: 16, rwnd: 32, est_rtt_ms: 50, dev_rtt_ms: 8, timeout_ms: 82 });
+      for (let seq = 0; seq < 20; seq++) {
+        add("sent", 0.02 + seq * 0.02, { seq: seq });
+        add("ack", 0.025 + seq * 0.02, { seq: seq, rtt_ms: seq === 19 ? 101 : 50 });
+      }
+    } else if (scenario === "receiver-unplugged") {
+      add("cwnd", 0.01, { cwnd: 1, ssthresh: 2, rwnd: 32, est_rtt_ms: 50, dev_rtt_ms: 8, timeout_ms: 82 });
+      add("sent", 0.02, { seq: 0 });
+      add("timeout", 0.52, { seq: 0, timeout_ms: 82 });
+      add("retransmit", 0.53, { seq: 0, reason: "timeout" });
+      add("cwnd", 0.54, { cwnd: 1, ssthresh: 2, rwnd: 32, est_rtt_ms: 50, dev_rtt_ms: 8, timeout_ms: 82 });
+    } else {
+      throw new Error("Unknown diagnosis scenario: " + scenario);
+    }
+
+    return events;
+  }
+
   function emitMockEvents(events, intervalMs) {
     let index = 0;
     const delay = typeof intervalMs === "number" ? intervalMs : 120;
@@ -185,6 +252,7 @@
   const api = {
     createTransferTimeline: createTransferTimeline,
     createFastLanTimeline: createFastLanTimeline,
+    createDiagnosisScenarioTimeline: createDiagnosisScenarioTimeline,
     emitMockEvents: emitMockEvents,
     start: function (options) {
       if (root.__relayDropMockRunning) {
@@ -214,16 +282,39 @@
     const params = new URLSearchParams(root.location ? root.location.search : "");
     const mockMode = params.get("mock");
     const fastLan = mockMode === "fast-lan" || params.get("scenario") === "fast-lan";
-    if (mockMode === "1" || fastLan) {
-      const options = fastLan
-        ? { scenario: "fast-lan", intervalMs: "event-time" }
-        : { intervalMs: 120 };
+    const diagnosisScenario = params.get("diagnosis");
+    if (mockMode === "1" || fastLan || diagnosisScenario) {
+      let options;
+      if (diagnosisScenario) {
+        options = {
+          timeline: null,
+          intervalMs: "event-time"
+        };
+      } else if (fastLan) {
+        options = { scenario: "fast-lan", intervalMs: "event-time" };
+      } else {
+        options = { intervalMs: 120 };
+      }
       if (root.document.readyState === "loading") {
         root.document.addEventListener("DOMContentLoaded", function () {
-          api.start(options);
+          if (diagnosisScenario) {
+            root.__relayDropMockRunning = emitMockEvents(
+              createDiagnosisScenarioTimeline(diagnosisScenario),
+              "event-time"
+            );
+          } else {
+            api.start(options);
+          }
         }, { once: true });
       } else {
-        api.start(options);
+        if (diagnosisScenario) {
+          root.__relayDropMockRunning = emitMockEvents(
+            createDiagnosisScenarioTimeline(diagnosisScenario),
+            "event-time"
+          );
+        } else {
+          api.start(options);
+        }
       }
     }
   }

@@ -4,13 +4,50 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RelayDrop Lite</title>
+  <link rel="icon" href="logo.png" type="image/png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="splash" role="status" aria-label="Loading RelayDrop Lite">
+    <div class="splash-content">
+      <img class="splash-logo" src="logo.png" alt="" aria-hidden="true">
+      <div class="splash-copy">
+        <h1>RelayDrop Lite</h1>
+        <p>Reliable UDP Workbench</p>
+      </div>
+      <div class="splash-loading">
+        <div class="splash-bar" role="progressbar" aria-label="Packet delivery" aria-valuemin="0" aria-valuemax="22" aria-valuenow="0">
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+        </div>
+        <p class="splash-caption" aria-live="polite">Relaying packets</p>
+      </div>
+    </div>
+  </div>
   <main class="desktop">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-icon" aria-hidden="true">RD</span>
+        <img class="brand-logo" src="logo.png" alt="" aria-hidden="true">
         <div>
           <h1>RelayDrop Lite</h1>
           <p>Reliable UDP Workbench</p>
@@ -112,6 +149,7 @@
               <div class="progress-fill"></div>
             </div>
             <div class="progress-stats"><span>1.36 MB / 2.00 MB</span><span>12.4 KB/s</span></div>
+            <small class="size-unit-note">1 KB = 1024 B; 1 MB = 1024 KB.</small>
           </div>
         </div>
       </section>
@@ -127,25 +165,41 @@
           </div>
           <button class="window-toggle" type="button" aria-label="Maximize Packet View window" aria-pressed="false"></button>
         </header>
-        <div class="canvas-shell">
-          <canvas id="packet-canvas" width="320" height="160" aria-label="Packet transfer animation">Packet transfer animation</canvas>
-          <div class="animation-speed">
-            <label for="packet-speed">Speed</label>
-            <input id="packet-speed" type="range" min="0.5" max="2" step="any" value="1" aria-label="Packet animation speed">
-            <output id="packet-speed-value" for="packet-speed">1×</output>
+        <div class="packet-content">
+          <div class="canvas-shell packet-canvas-shell">
+            <canvas id="packet-canvas" width="320" height="160" aria-label="Packet transfer animation">Packet transfer animation</canvas>
+            <div class="animation-speed">
+              <label for="packet-speed">Speed</label>
+              <input id="packet-speed" type="range" min="0.5" max="2" step="any" value="1" aria-label="Packet animation speed">
+              <output id="packet-speed-value" for="packet-speed">1×</output>
+            </div>
           </div>
+          <section class="sliding-window" aria-label="Sliding sending window">
+            <div class="sliding-window-heading">
+              <strong>Send window</strong>
+              <span id="sliding-window-status">Waiting for congestion events</span>
+            </div>
+            <p id="sliding-window-details">Base -- · Next -- · CWND -- · RWND -- · Effective --</p>
+            <ol id="sliding-window-slots" class="sliding-window-slots" aria-label="Packet slots"></ol>
+          </section>
         </div>
       </section>
 
       <section class="window graph-window" aria-labelledby="graph-heading">
         <header class="window-title">
           <h2 id="graph-heading">Congestion Graph</h2>
-          <div class="graph-values"><span>CWND <strong>24</strong></span><span>SST <strong>16</strong></span></div>
+          <div class="graph-values">
+            <span>CWND <strong>--</strong></span>
+            <span>SST <strong>--</strong></span>
+            <span>RWND <strong>--</strong></span>
+            <span>EFF <strong>--</strong></span>
+            <span id="flow-control-status" class="flow-control-status" title="Identifies which window currently limits sending">--</span>
+          </div>
           <button class="window-toggle" type="button" aria-label="Maximize Congestion Graph window" aria-pressed="false"></button>
         </header>
         <div class="graph-content">
           <div class="canvas-shell">
-            <canvas id="graph-canvas" width="424" height="220" aria-label="Congestion window graph">Congestion window graph</canvas>
+            <canvas id="graph-canvas" width="424" height="220" aria-label="Congestion, receiver and effective sending windows over time">Congestion, receiver and effective sending windows over time</canvas>
           </div>
           <aside class="statistics-panel" aria-label="Transfer statistics">
             <h3>Transfer statistics</h3>
@@ -198,10 +252,12 @@
       </section>
     </div>
   </main>
+  <script src="js/splash.js" defer></script>
   <script src="vendor/socket.io.min.js" defer></script>
   <script src="js/window_controls.js" defer></script>
   <script src="js/viz.js" defer></script>
   <script src="js/graph.js" defer></script>
+  <script src="js/sliding_window.js" defer></script>
   <script src="js/stats.js" defer></script>
   <script src="js/diagnosis.js" defer></script>
   <script src="js/mock_events.js" defer></script>
