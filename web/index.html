@@ -8,6 +8,42 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="splash" role="status" aria-label="Loading RelayDrop Lite">
+    <div class="splash-content">
+      <span class="brand-icon" aria-hidden="true">RD</span>
+      <div class="splash-copy">
+        <h1>RelayDrop Lite</h1>
+        <p>Reliable UDP Workbench</p>
+      </div>
+      <div class="splash-loading">
+        <div class="splash-bar" role="progressbar" aria-label="Packet delivery" aria-valuemin="0" aria-valuemax="22" aria-valuenow="0">
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+          <span class="splash-segment" aria-hidden="true"></span>
+        </div>
+        <p class="splash-caption" aria-live="polite">Relaying packets</p>
+      </div>
+    </div>
+  </div>
   <main class="desktop">
     <header class="topbar">
       <div class="brand">
@@ -216,6 +252,7 @@
       </section>
     </div>
   </main>
+  <script src="js/splash.js" defer></script>
   <script src="vendor/socket.io.min.js" defer></script>
   <script src="js/window_controls.js" defer></script>
   <script src="js/viz.js" defer></script>
