@@ -179,6 +179,15 @@
       transferActive = false;
       cwndOneStartedAt = null;
       persistentLossObserved = null;
+      if (event.type === "transfer_failed") {
+        render(
+          "Transfer failed",
+          "The transfer ended with a failure. Last measured network state: " +
+            (currentCwnd === null ? "cwnd unavailable" : "cwnd " + formatNumber(currentCwnd)) +
+            "; Estimated RTT " +
+            (isNonNegativeNumber(estimatedRttMs) ? formatMilliseconds(estimatedRttMs) : "unavailable") + "."
+        );
+      }
     }
   }
 

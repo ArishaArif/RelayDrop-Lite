@@ -25,7 +25,8 @@
       recentTransmissions: [],
       currentRttMs: null,
       baselineRttMs: null,
-      currentTimeoutMs: null
+      currentTimeoutMs: null,
+      completed: false
     };
   }
 
@@ -47,7 +48,9 @@
     }).length;
     const transmissionCount = state.recentTransmissions.length;
     const progressPercent = Number.isInteger(state.totalChunks) && state.totalChunks > 0
-      ? state.acknowledgedSequences.size / state.totalChunks * 100
+      ? state.completed
+        ? 100
+        : Math.min(state.acknowledgedSequences.size / state.totalChunks * 100, 99)
       : null;
 
     return {
@@ -146,6 +149,10 @@
       if (isNonNegativeNumber(event.timeout_ms)) {
         state.currentTimeoutMs = event.timeout_ms;
       }
+    } else if (event.type === "transfer_done") {
+      state.completed = true;
+    } else if (event.type === "transfer_failed") {
+      // Keep the last acknowledged progress without presenting it as complete.
     } else {
       return false;
     }
