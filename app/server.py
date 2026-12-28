@@ -87,7 +87,8 @@ def start_services(instance, discovery_enabled=True):
     except OSError as e:
         chat.stop()
         discovery.stop()
-        raise RuntimeError(f"Cannot start the file receiver on UDP port {ports['data']}: {e}")
+        raise RuntimeError(f"Cannot start the file receiver on UDP port {ports['data']}: {e}. "
+                           "Is another copy using the same instance number?")
     state["discovery"] = discovery
     state["chat"] = chat
     state["transfer"] = transfer
