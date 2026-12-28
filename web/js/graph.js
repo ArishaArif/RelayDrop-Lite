@@ -6,6 +6,10 @@
     return;
   }
 
+  function formatValue(value) {
+    return String(Number(value.toFixed(2)));
+  }
+
   const context = canvas.getContext("2d");
   const width = canvas.width;
   const height = canvas.height;
@@ -15,7 +19,9 @@
     muted: style.getPropertyValue("--muted").trim(),
     grid: style.getPropertyValue("--border").trim(),
     cwnd: style.getPropertyValue("--blue").trim(),
-    ssthresh: style.getPropertyValue("--orange").trim()
+    ssthresh: style.getPropertyValue("--orange").trim(),
+    rwnd: style.getPropertyValue("--mint").trim(),
+    effective: style.getPropertyValue("--ink").trim()
   };
   const chart = {
     left: 62,
@@ -25,6 +31,8 @@
   };
   const samples = [];
   const valueLabels = document.querySelectorAll(".graph-values strong");
+  const flowControlStatus = document.getElementById("flow-control-status");
+  const seriesNames = ["cwnd", "ssthresh", "rwnd", "effective"];
   let transferId = null;
   let latestTime = 0;
 
@@ -134,29 +142,32 @@
       return chart.bottom - (value / yMax) * plotHeight;
     };
 
-    context.lineWidth = 2;
-    context.lineJoin = "round";
-    context.lineCap = "round";
-    context.strokeStyle = colors.ssthresh;
-    context.setLineDash([6, 4]);
-    context.beginPath();
-    context.moveTo(pointX(visibleSamples[0].t), pointY(visibleSamples[0].ssthresh));
-    for (let index = 1; index < visibleSamples.length; index++) {
-      const previous = visibleSamples[index - 1];
-      const current = visibleSamples[index];
-      context.lineTo(pointX(current.t), pointY(previous.ssthresh));
-      context.lineTo(pointX(current.t), pointY(current.ssthresh));
+    function drawLine(seriesName, color, dash, stepwise) {
+      context.lineWidth = 2;
+      context.lineJoin = "round";
+      context.lineCap = "round";
+      context.strokeStyle = color;
+      context.setLineDash(dash);
+      context.beginPath();
+      context.moveTo(
+        pointX(visibleSamples[0].t),
+        pointY(visibleSamples[0][seriesName])
+      );
+      for (let index = 1; index < visibleSamples.length; index++) {
+        const previous = visibleSamples[index - 1];
+        const current = visibleSamples[index];
+        if (stepwise) {
+          context.lineTo(pointX(current.t), pointY(previous[seriesName]));
+        }
+        context.lineTo(pointX(current.t), pointY(current[seriesName]));
+      }
+      context.stroke();
     }
-    context.stroke();
 
-    context.strokeStyle = colors.cwnd;
-    context.setLineDash([]);
-    context.beginPath();
-    context.moveTo(pointX(visibleSamples[0].t), pointY(visibleSamples[0].cwnd));
-    for (let index = 1; index < visibleSamples.length; index++) {
-      context.lineTo(pointX(visibleSamples[index].t), pointY(visibleSamples[index].cwnd));
-    }
-    context.stroke();
+    drawLine("ssthresh", colors.ssthresh, [6, 4], true);
+    drawLine("effective", colors.effective, [8, 3, 2, 3], true);
+    drawLine("cwnd", colors.cwnd, [], false);
+    drawLine("rwnd", colors.rwnd, [2, 3], true);
 
     context.fillStyle = colors.cwnd;
     samples.forEach(function (sample) {
@@ -171,6 +182,10 @@
     context.clearRect(0, 0, width, height);
     const lastSample = samples[samples.length - 1];
     if (!lastSample) {
+      if (flowControlStatus) {
+        flowControlStatus.textContent = "--";
+        flowControlStatus.classList.remove("is-receiver-limited");
+      }
       drawAxes(0, 30, 16);
       context.fillStyle = colors.muted;
       context.font = "10px 'Courier New', monospace";
@@ -183,7 +198,7 @@
     const xEnd = Math.max(latestTime, 1);
     const xStart = Math.max(0, xEnd - 30);
     const maxValue = Math.max.apply(null, samples.map(function (sample) {
-      return Math.max(sample.cwnd, sample.ssthresh);
+      return Math.max(sample.cwnd, sample.ssthresh, sample.rwnd);
     }));
     const yStep = niceStep(Math.max(maxValue * 1.15, 1), 4);
     const yMax = Math.ceil((maxValue * 1.15) / yStep) * yStep || 1;
@@ -191,9 +206,17 @@
     drawAxes(xStart, xEnd, yMax);
     drawSeries(xStart, xEnd, yMax);
 
-    if (valueLabels.length >= 2) {
-      valueLabels[0].textContent = String(lastSample.cwnd);
-      valueLabels[1].textContent = String(lastSample.ssthresh);
+    if (valueLabels.length >= seriesNames.length) {
+      seriesNames.forEach(function (name, index) {
+        valueLabels[index].textContent = formatValue(lastSample[name]);
+      });
+    }
+    if (flowControlStatus) {
+      const receiverLimited = lastSample.rwnd < lastSample.cwnd;
+      flowControlStatus.textContent = receiverLimited
+        ? "RWND limiting"
+        : "CWND limiting";
+      flowControlStatus.classList.toggle("is-receiver-limited", receiverLimited);
     }
   }
 
@@ -219,10 +242,9 @@
     transferId = nextTransferId;
     samples.length = 0;
     latestTime = 0;
-    if (valueLabels.length >= 2) {
-      valueLabels[0].textContent = "--";
-      valueLabels[1].textContent = "--";
-    }
+    valueLabels.forEach(function (label) {
+      label.textContent = "--";
+    });
   }
 
   function advanceTime(time) {
@@ -270,9 +292,11 @@
         !Number.isFinite(event.t) ||
         !Number.isFinite(event.cwnd) ||
         !Number.isFinite(event.ssthresh) ||
+        !Number.isFinite(event.rwnd) ||
         event.t < 0 ||
         event.cwnd < 0 ||
-        event.ssthresh < 0) {
+        event.ssthresh < 0 ||
+        event.rwnd < 0) {
       console.error("Congestion graph received an invalid cwnd event.", event);
       return false;
     }
@@ -284,7 +308,9 @@
     const sample = {
       t: event.t,
       cwnd: event.cwnd,
-      ssthresh: event.ssthresh
+      ssthresh: event.ssthresh,
+      rwnd: event.rwnd,
+      effective: Math.floor(Math.min(event.cwnd, event.rwnd))
     };
     const insertAt = samples.findIndex(function (existing) {
       return existing.t > sample.t;

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RelayDrop Logo Preview</title>
+  <style>
+    :root {
+      --ink: #302d4a;
+      --lavender-soft: #eeeafa;
+      --pixel-font: "Courier New", "Lucida Console", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px;
+      color: var(--ink);
+      background: var(--lavender-soft);
+      font-family: var(--pixel-font);
+    }
+
+    h1 {
+      margin: 0 0 24px;
+      font-size: 22px;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 15px;
+    }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+    }
+
+    .surface {
+      margin-bottom: 28px;
+    }
+
+    .sample {
+      min-height: 178px;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 12px;
+      margin: 0;
+      border: 1px solid #c9c2ed;
+      background: #eeeafa;
+    }
+
+    .sample img {
+      display: block;
+      max-width: 100%;
+      image-rendering: pixelated;
+    }
+
+    .sample figcaption {
+      font-size: 12px;
+    }
+
+    .dark .sample {
+      border-color: #4c4866;
+      color: #eeeafa;
+      background: #191827;
+    }
+  </style>
+</head>
+<body>
+  <h1>RelayDrop Lite Logo</h1>
+
+  <section class="surface">
+    <h2>Light page color</h2>
+    <div class="preview-grid">
+      <figure class="sample"><img src="logo.png" width="16" alt="RelayDrop logo, 16 pixels wide"><figcaption>16 px wide</figcaption></figure>
+      <figure class="sample"><img src="logo.png" width="32" alt="RelayDrop logo, 32 pixels wide"><figcaption>32 px wide</figcaption></figure>
+      <figure class="sample"><img src="logo.png" width="64" alt="RelayDrop logo, 64 pixels wide"><figcaption>64 px wide</figcaption></figure>
+      <figure class="sample"><img src="logo.png" width="128" alt="RelayDrop logo, 128 pixels wide"><figcaption>128 px wide</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="surface dark">
+    <h2>Dark background</h2>
+    <div class="preview-grid">
+      <figure class="sample"><img src="logo.png" width="16" alt="RelayDrop logo, 16 pixels wide"><figcaption>16 px wide</figcaption></figure>
+      <figure class="sample"><img src="logo.png" width="32" alt="RelayDrop logo, 32 pixels wide"><figcaption>32 px wide</figcaption></figure>
+      <figure class="sample"><img src="logo.png" width="64" alt="RelayDrop logo, 64 pixels wide"><figcaption>64 px wide</figcaption></figure>
+      <figure class="sample"><img src="logo.png" width="128" alt="RelayDrop logo, 128 pixels wide"><figcaption>128 px wide</figcaption></figure>
+    </div>
+  </section>
+</body>
+</html>
