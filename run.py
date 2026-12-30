@@ -24,6 +24,12 @@ def main():
     print(f"Instance {args.instance}: {discovery.name}, chat port {ports['chat']}, data port {ports['data']}")
     try:
         socketio.run(app, host="0.0.0.0", port=ports["web"], allow_unsafe_werkzeug=True)
+    except OSError as e:
+        print(f"Cannot start the web server on port {ports['web']}: {e}")
+        print("Is another program, or another copy with the same --instance, using that port?")
+        sys.exit(1)
+    except KeyboardInterrupt:
+        print("\nShutting down...")
     finally:
         stop_services()
 

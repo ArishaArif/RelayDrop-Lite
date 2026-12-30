@@ -288,3 +288,65 @@ Log every AI prompt used, starting from Day 1.
   > "When debugging, identify the cause of the issue first and guide me through fixing it step by step."
   >
   > "Check proposed changes against the approved project contract and avoid modifying files owned by other team members."
+
+### Role B — Day 1: Role Analysis, Repository Setup and Shared Contract
+* **Model:** Claude Sonnet 5.5
+* **Attachments:** Team brief (`RelayDrop_Team_Brief.docx`), contract review document from a teammate
+* **Prompts (summarized):**
+  * Asked for a breakdown of the Role B responsibilities and deliverables for Day 1 based on the team brief.
+  * Requested the commands and file contents needed to create the repository structure, `.gitignore` and `requirements.txt` as the first step.
+  * Asked what `config.py`, `run.py` and the server should contain on Day 1, before any application features exist.
+  * Requested the same commands in a form that works in the VS Code terminal on Windows (PowerShell).
+  * Shared a teammate's review of the contract and asked for the gaps to be assessed and a corrected `CONTRACT.md` to be produced.
+* **Outcome:** Created the project skeleton, port configuration and a minimal Flask and Socket.IO server, and revised the shared contract to version 1.2 (initial browser state, manual peer ports, congestion reaction to concurrent timeouts, empty-file handling).
+
+### Role B — Days 2 and 3: Peer Discovery and TCP Chat
+* **Model:** Claude Sonnet 5.5
+* **Prompts (summarized):**
+  * Requested an implementation of UDP broadcast peer discovery: announcements, peer table with expiry, change notifications to the browser, and an instance option for running several copies on one laptop.
+  * Asked for an explanation of the Day 2 design and the networking concepts behind it, to prepare for questions from the instructor.
+  * Requested an implementation of TCP chat between peers, including message history, Socket.IO events, a command-line test client and clear error handling for peers that have left.
+  * Asked for a review of the frontend code to check that it was compatible with the server's events.
+  * Requested short summary documents for each day's work, and wording for messages to teammates about a layout problem in the dashboard.
+* **Outcome:** Delivered `app/discovery.py`, `app/chat.py`, `tools/chat_cli.py` and the matching server events. Fixed a compatibility issue so that incoming messages always carry a valid sender identifier.
+
+### Role B — Day 4: File Transfer Integration and Merge Preparation
+* **Model:** Claude Sonnet 5.5
+* **Attachments:** Contract, teammates' transport and frontend code (read from the repository)
+* **Prompts (summarized):**
+  * Requested the integration layer between the browser and the transport code: upload endpoint, background sending, forwarding of transport events, fault settings, receiver, and an event logger tool.
+  * Asked how to handle a transport API that did not yet match the contract, so that work could continue before the final functions were available.
+  * Requested a checklist and an exact step-by-step procedure for testing the system end to end and merging the three branches into `main`.
+  * Asked for an explanation of the Git branch structure and the commands used by the team, and for help with push, merge and lock-file errors.
+* **Outcome:** Delivered `app/transfer.py`, `POST /upload`, event forwarding, `set_faults` handling and `tools/event_logger.py`. Merged the Day 4 work into `main` after the transport branch was merged.
+
+### Role B — Testing Review
+* **Model:** Claude Sonnet 5.5
+* **Attachments:** UI and lifecycle integration test report, integration testing summary
+* **Prompts (summarized):**
+  * Submitted test reports and asked for a review of what was wrong in the reports, which findings were already fixed, which belonged to other roles, and which fixes belonged to Role B.
+* **Outcome:** Identified an outdated test commit, findings that were not defects against the brief, an unresolved loss-and-delay issue to hand to Role A, and a small server fix (favicon route).
+
+### Role B — Day 5: Wi-Fi and Fault Testing
+* **Model:** Claude Sonnet 5.5 (planning and review)
+* **Prompts (summarized):**
+  * Asked how to carry out the Day 5 tests when only one laptop was available, and for a plan that simulates the manual-peer fallback honestly.
+  * Requested a task description for an AI coding agent that would add a discovery-off option, run the tests and write the results report.
+  * Submitted the agent's report for review, then asked for the cause and fix of a failure it found, and for a re-test plan.
+* **Outcome:** Added the `--no-discovery` option, reviewed `docs/results/wifi_test.md`, and identified that the receiver wrapper restarted too early when the final acknowledgement was lost.
+
+### Role B — Day 5: Automated Testing with a Coding Agent (OpenCode)
+* **Model:** DeepSeek V4.1 Flash, run through OpenCode (task descriptions were drafted with Claude's help)
+* **Prompts (summarized):**
+  * Add a `--no-discovery` option, then run discovery, chat, three-instance, manual-peer and stress tests on one machine, and write a results report with real measurements, limitations and a firewall checklist. Constraints: no Git commands, edit only the named files, never invent results.
+  * Re-run 15 transfers under 30% packet loss to check the receiver fix, and update the report with an honest interpretation.
+  * Re-run 30 transfers under 15% packet loss and record every outcome.
+* **Outcome:** All 30 transfers at 15% loss completed with matching file hashes and no final-acknowledgement failures.
+
+### Role B — Days 6 and 7: Documentation, Error Handling and Release
+* **Model:** Claude Sonnet 5.5
+* **Prompts (summarized):**
+  * Requested a complete README and the code changes for clear port-in-use messages, clean shutdown and failure handling when a peer disappears during a transfer, given as edits to apply by hand.
+  * Requested the Role B report sections (objectives, system design and architecture with a diagram, technologies and tools, references) and a prompt-history entry.
+  * Asked for the final procedure for merging all branches, verifying a fresh clone and tagging release `v1.0`.
+* **Outcome:** Completed the README, error handling, report sections and release steps.
