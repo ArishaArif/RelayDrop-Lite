@@ -16,6 +16,7 @@ import inspect
 import math
 import os
 import re
+import socket
 import threading
 import time
 import uuid
@@ -161,6 +162,11 @@ class TransferManager:
 
     # ---------- receiving ----------
     def start_receiver(self):
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.bind(("", self.data_port))     # raises OSError if the UDP port is taken
+        finally:
+            probe.close()
         try:
             module = importlib.import_module("transport.receiver")
         except Exception:
