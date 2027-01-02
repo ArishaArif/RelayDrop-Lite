@@ -911,3 +911,38 @@ This is a documentation day, so don't add features. Preserve the existing report
   ```text
 "could you divide the project into 3 roles each, devise a day to day goal plan for each role so we may complete this project in 7 days. Mention the daily deliverables in depth for each role"
   ```
+
+## Project Setup and General Development Assistance
+
+### 79. Unassigned project guidance
+- **Date:** (to verify)
+- **Project day:** (to verify)
+- **Used by:** Project team (name to verify)
+- **Category:** design (to verify)
+- **Purpose:** Request concept-first explanations before code changes. (to verify)
+- **Prompt:**
+  ```text
+"Explain technical concepts before suggesting code changes so I can understand the implementation rather than blindly copying code."
+  ```
+
+### 80. Unassigned project guidance
+- **Date:** (to verify)
+- **Project day:** (to verify)
+- **Used by:** Project team (name to verify)
+- **Category:** debugging (to verify)
+- **Purpose:** Request root-cause-first debugging guidance. (to verify)
+- **Prompt:**
+  ```text
+"When debugging, identify the cause of the issue first and guide me through fixing it step by step."
+  ```
+
+### 81. Unassigned project guidance
+- **Date:** (to verify)
+- **Project day:** (to verify)
+- **Used by:** Project team (name to verify)
+- **Category:** design (to verify)
+- **Purpose:** Request contract and file-ownership checks. (to verify)
+- **Prompt:**
+  ```text
+"Check proposed changes against the approved project contract and avoid modifying files owned by other team members."
+  ```
